@@ -21,7 +21,7 @@ $ o diff -c a.tony b.tony      # a: items [a, b]; b: items [a, <# c> c, b]
 items: !arraydiff
   # c
   1: !insert c
-$ o diff -c a.tony b.tony | o patch -c -f /dev/stdin a.tony
+$ o patch -c -f d.tony a.tony
 items:
 # c
 - a
