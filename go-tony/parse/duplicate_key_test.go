@@ -8,8 +8,10 @@ import (
 // A key names one field. A map writing the same key twice was accepted, and every
 // consumer then picked its own field: ir.Get the first, ToMap the last, a match
 // neither, a patch the first and then the raw second (p478tacqh12krg32msn0 item 3).
-// It is refused where it is written, in every format, naming the key. A merge key is
-// not a name, and a map may carry several; it takes a string (docs/tony.md, String
+// It is refused where it is written, in every format, naming the key. The Tony
+// cases, and what is not a duplicate (a merge key is not a name, and a map may
+// carry several), are conformance/refuse.txtar 000-004 and parse.txtar 044-046;
+// these are the other formats. A merge key takes a string (docs/tony.md, String
 // merge keys), and anything else is refused too (hgmxeqa1h12krafc1dng).
 func TestKeyIsRefused(t *testing.T) {
 	for _, tc := range []struct {
@@ -17,11 +19,6 @@ func TestKeyIsRefused(t *testing.T) {
 		opts      []ParseOption
 		want      string
 	}{
-		{"block", "a: 1\na: 2\n", nil, `duplicate key "a"`},
-		{"flow", "{a: 1, b: 2, a: 3}", nil, `duplicate key "a"`},
-		{"quoted and bare", "{\"a\": 1, a: 2}", nil, `duplicate key "a"`},
-		{"int keys", "{1: x, 1: y}", nil, "duplicate key 1"},
-		{"nested", "outer: {a: 1, a: 2}", nil, `duplicate key "a"`},
 		{"json", `{"a": 1, "a": 2}`, []ParseOption{ParseJSON()}, `duplicate key "a"`},
 		{"yaml", "a: 1\na: 2\n", []ParseOption{ParseYAML()}, `duplicate key "a"`},
 		{"merge key over a block object", "a: 1\n<<:\n  m: 1\n", nil, "a merge key takes a string, got Object"},
@@ -41,12 +38,8 @@ func TestKeyIsRefused(t *testing.T) {
 		})
 	}
 
-	// Not refused: the same name in two objects, a key and its element index, two
-	// merge keys, a merge key over a block string or a commented one.
+	// Not refused: a merge key over a block string, or a commented one.
 	for _, src := range []string{
-		"a: {x: 1}\nb: {x: 2}\n",
-		"a: 1\n<<: x\n<<: y\nb: 2\n",
-		"[{a: 1}, {a: 2}]",
 		"a:\n  <<: |\n    t\n  b: 1\n",
 		"# c\n<<: x # d\n",
 	} {

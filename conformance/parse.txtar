@@ -1,0 +1,1951 @@
+Inputs a Tony reader accepts: in.tony reads as the IR in ir.json, and
+encoded.tony is go-tony's normalized form of it. Comments are dropped.
+
+000-043  go-tony's TestParseOK: scalars, block literals, bracketed and block
+         collections, tags, quoted keys.
+044-046  not duplicate keys: the same name in two objects, two merge keys, a key in
+         two elements.
+047      the largest int key a sparse array indexes.
+048-060  a '- ' whose value is on the line below, or tagged (wddn9vfbh12ksq7nwsn0).
+-- 000/in.tony --
+null
+-- 000/ir.json --
+{
+  "type": "Null"
+}
+-- 000/encoded.tony --
+null
+-- 001/in.tony --
+true
+-- 001/ir.json --
+{
+  "type": "Bool",
+  "bool": true
+}
+-- 001/encoded.tony --
+true
+-- 002/in.tony --
+false
+-- 002/ir.json --
+{
+  "type": "Bool",
+  "bool": false
+}
+-- 002/encoded.tony --
+false
+-- 003/in.tony --
+22
+-- 003/ir.json --
+{
+  "type": "Number",
+  "int": 22
+}
+-- 003/encoded.tony --
+22
+-- 004/in.tony --
+1e14
+-- 004/ir.json --
+{
+  "type": "Number",
+  "tag": "!exp",
+  "float": 100000000000000
+}
+-- 004/encoded.tony --
+1e14
+-- 005/in.tony --
+"hello"
+-- 005/ir.json --
+{
+  "type": "String",
+  "string": "hello"
+}
+-- 005/encoded.tony --
+hello
+-- 006/in.tony --
+hello
+-- 006/ir.json --
+{
+  "type": "String",
+  "string": "hello"
+}
+-- 006/encoded.tony --
+hello
+-- 007/in.tony --
+|
+  z
+-- 007/ir.json --
+{
+  "type": "String",
+  "string": "z\n"
+}
+-- 007/encoded.tony --
+|
+  z
+-- 008/in.tony --
+|
+  z
+-- 008/ir.json --
+{
+  "type": "String",
+  "string": "z\n"
+}
+-- 008/encoded.tony --
+|
+  z
+-- 009/in.tony --
+[a,b]
+-- 009/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 009/encoded.tony --
+[
+  a
+  b
+]
+-- 010/in.tony --
+[a]
+-- 010/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 010/encoded.tony --
+[
+  a
+]
+-- 011/in.tony --
+[[]]
+-- 011/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Array",
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 011/encoded.tony --
+[
+  []
+]
+-- 012/in.tony --
+[a,[b,[c]]]
+-- 012/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "string": "b"
+        },
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "c"
+            }
+          ],
+          "tag": "!bracket"
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 012/encoded.tony --
+[
+  a
+  [
+    b
+    [
+      c
+    ]
+  ]
+]
+-- 013/in.tony --
+[[[a],b],c]
+-- 013/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ],
+          "tag": "!bracket"
+        },
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 013/encoded.tony --
+[
+  [
+    [
+      a
+    ]
+    b
+  ]
+  c
+]
+-- 014/in.tony --
+!tag a
+-- 014/ir.json --
+{
+  "type": "String",
+  "tag": "!tag",
+  "string": "a"
+}
+-- 014/encoded.tony --
+!tag a
+-- 015/in.tony --
+!tag []
+-- 015/ir.json --
+{
+  "type": "Array",
+  "tag": "!bracket.tag"
+}
+-- 015/encoded.tony --
+!tag []
+-- 016/in.tony --
+[!tag a]
+-- 016/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "tag": "!tag",
+      "string": "a"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 016/encoded.tony --
+[
+  !tag a
+]
+-- 017/in.tony --
+# comment
+[!tag a]
+-- 017/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "tag": "!tag",
+      "string": "a"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 017/encoded.tony --
+[
+  !tag a
+]
+-- 018/in.tony --
+# comment
+[0, !tag a, 1]
+-- 018/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Number",
+      "int": 0
+    },
+    {
+      "type": "String",
+      "tag": "!tag",
+      "string": "a"
+    },
+    {
+      "type": "Number",
+      "int": 1
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 018/encoded.tony --
+[
+  0
+  !tag a
+  1
+]
+-- 019/in.tony --
+# comment
+# again
+[0, !tag a, 1]
+-- 019/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Number",
+      "int": 0
+    },
+    {
+      "type": "String",
+      "tag": "!tag",
+      "string": "a"
+    },
+    {
+      "type": "Number",
+      "int": 1
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 019/encoded.tony --
+[
+  0
+  !tag a
+  1
+]
+-- 020/in.tony --
+
+- 0
+- # head
+  # head 2
+  - -42
+  - 42 #line
+-- 020/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Number",
+      "int": 0
+    },
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": -42
+        },
+        {
+          "type": "Number",
+          "int": 42
+        }
+      ]
+    }
+  ]
+}
+-- 020/encoded.tony --
+- 0
+- - -42
+  - 42
+-- 021/in.tony --
+{}
+-- 021/ir.json --
+{
+  "type": "Object",
+  "tag": "!bracket"
+}
+-- 021/encoded.tony --
+{}
+-- 022/in.tony --
+!tag {}
+-- 022/ir.json --
+{
+  "type": "Object",
+  "tag": "!bracket.tag"
+}
+-- 022/encoded.tony --
+!tag {}
+-- 023/in.tony --
+# comment
+!tag {a: {}}
+-- 023/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket.tag"
+}
+-- 023/encoded.tony --
+!tag
+{
+  a: {}
+}
+-- 024/in.tony --
+{a: b}
+-- 024/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 024/encoded.tony --
+{
+  a: b
+}
+-- 025/in.tony --
+{a: b
+c: d
+}
+-- 025/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "String",
+      "string": "d"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 025/encoded.tony --
+{
+  a: b
+  c: d
+}
+-- 026/in.tony --
+{ a: { b: 9 } c: {d: 8} }
+-- 026/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 9
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "d"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 8
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 026/encoded.tony --
+{
+  a: {
+    b: 9
+  }
+  c: {
+    d: 8
+  }
+}
+-- 027/in.tony --
+{
+		a: {b: 9}
+		c: {d: 8}
+		}
+-- 027/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 9
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "d"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 8
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 027/encoded.tony --
+{
+  a: {
+    b: 9
+  }
+  c: {
+    d: 8
+  }
+}
+-- 028/in.tony --
+{
+		  a: {
+		    b: 9
+		  }
+		  c: {
+		    d: 8
+		  }
+		}
+-- 028/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 9
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "d"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 8
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 028/encoded.tony --
+{
+  a: {
+    b: 9
+  }
+  c: {
+    d: 8
+  }
+}
+-- 029/in.tony --
+{
+		a: {
+		  b: 9 }
+		c: {
+		  d: 8 }
+		}
+-- 029/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 9
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "d"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 8
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 029/encoded.tony --
+{
+  a: {
+    b: 9
+  }
+  c: {
+    d: 8
+  }
+}
+-- 030/in.tony --
+{"a": [1,2], "f[0]": [0,1,2,"three"]}
+-- 030/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "f[0]"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        },
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 0
+        },
+        {
+          "type": "Number",
+          "int": 1
+        },
+        {
+          "type": "Number",
+          "int": 2
+        },
+        {
+          "type": "String",
+          "string": "three"
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 030/encoded.tony --
+{
+  a: [
+    1
+    2
+  ]
+  f[0]: [
+    0
+    1
+    2
+    three
+  ]
+}
+-- 031/in.tony --
+[0, {"f": 2, "g": 3}]
+-- 031/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Number",
+      "int": 0
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "f"
+        },
+        {
+          "type": "String",
+          "string": "g"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 2
+        },
+        {
+          "type": "Number",
+          "int": 3
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 031/encoded.tony --
+[
+  0
+  {
+    f: 2
+    g: 3
+  }
+]
+-- 032/in.tony --
+a: b
+c:
+  d: 2
+  a: 3
+-- 032/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "d"
+        },
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 2
+        },
+        {
+          "type": "Number",
+          "int": 3
+        }
+      ]
+    }
+  ]
+}
+-- 032/encoded.tony --
+a: b
+c:
+  d: 2
+  a: 3
+-- 033/in.tony --
+a: b
+c:
+  d: e
+-- 033/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "d"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "e"
+        }
+      ]
+    }
+  ]
+}
+-- 033/encoded.tony --
+a: b
+c:
+  d: e
+-- 034/in.tony --
+
+a: b
+c:
+  e: f
+-- 034/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "e"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "f"
+        }
+      ]
+    }
+  ]
+}
+-- 034/encoded.tony --
+a: b
+c:
+  e: f
+-- 035/in.tony --
+
+a:
+  b: c
+c:
+  e: f
+-- 035/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "c"
+        }
+      ]
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "e"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "f"
+        }
+      ]
+    }
+  ]
+}
+-- 035/encoded.tony --
+a:
+  b: c
+c:
+  e: f
+-- 036/in.tony --
+
+- - a
+- - b
+-- 036/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ]
+    },
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ]
+    }
+  ]
+}
+-- 036/encoded.tony --
+- - a
+- - b
+-- 037/in.tony --
+
+ytool:
+  tag: $ytool
+  sources:
+  - dir: source
+  #- exec: kustomize build ../../../../sandboxes/deploy/operator/overlays/production
+  #- url: https://raw.githubusercontent.com/signadot/hotrod/refs/heads/main/k8s/base/driver.yaml
+  #- dir: source/list.yaml
+
+  #destDir: out
+-- 037/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "ytool"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "tag"
+        },
+        {
+          "type": "String",
+          "string": "sources"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "$ytool"
+        },
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "dir"
+                }
+              ],
+              "values": [
+                {
+                  "type": "String",
+                  "string": "source"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+-- 037/encoded.tony --
+ytool:
+  tag: $ytool
+  sources:
+  - dir: source
+-- 038/in.tony --
+
+"hello"
+'yo'
+-- 038/ir.json --
+{
+  "type": "String",
+  "lines": [
+    "hello",
+    "yo"
+  ],
+  "string": "helloyo"
+}
+-- 038/encoded.tony --
+"hello"
+"yo"
+-- 039/in.tony --
+{"null": null}
+-- 039/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "null"
+    }
+  ],
+  "values": [
+    {
+      "type": "Null"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 039/encoded.tony --
+{
+  "null": null
+}
+-- 040/in.tony --
+{ "null": null }
+-- 040/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "null"
+    }
+  ],
+  "values": [
+    {
+      "type": "Null"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 040/encoded.tony --
+{
+  "null": null
+}
+-- 041/in.tony --
+object(t): !and
+- .[object]
+- !all.t null
+-- 041/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "object(t)"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "string": ".[object]"
+        },
+        {
+          "type": "Null",
+          "tag": "!all.t"
+        }
+      ],
+      "tag": "!and"
+    }
+  ]
+}
+-- 041/encoded.tony --
+object(t): !and
+- .[object]
+- !all.t null
+-- 042/in.tony --
+define:
+  "null": !irtype null
+  object(t): !and
+  - .[object]
+  - !all.t null
+-- 042/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "define"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "null"
+        },
+        {
+          "type": "String",
+          "string": "object(t)"
+        }
+      ],
+      "values": [
+        {
+          "type": "Null",
+          "tag": "!irtype"
+        },
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": ".[object]"
+            },
+            {
+              "type": "Null",
+              "tag": "!all.t"
+            }
+          ],
+          "tag": "!and"
+        }
+      ]
+    }
+  ]
+}
+-- 042/encoded.tony --
+define:
+  "null": !irtype null
+  object(t): !and
+  - .[object]
+  - !all.t null
+-- 043/in.tony --
+
+#
+# Tony Format base schema definitions.
+#
+context: tony-format/context
+  
+signature:
+  name: tony-base
+define:
+  bool: !irtype true
+  "null": !irtype null
+  number: !irtype 1
+  int: !and
+  - .[number]
+  - int: !not null
+  object: !irtype {}
+  object(t): !and
+  - .[object]
+  - !all.t null
+-- 043/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "context"
+    },
+    {
+      "type": "String",
+      "string": "signature"
+    },
+    {
+      "type": "String",
+      "string": "define"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "tony-format/context"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "name"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "tony-base"
+        }
+      ]
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "bool"
+        },
+        {
+          "type": "String",
+          "string": "null"
+        },
+        {
+          "type": "String",
+          "string": "number"
+        },
+        {
+          "type": "String",
+          "string": "int"
+        },
+        {
+          "type": "String",
+          "string": "object"
+        },
+        {
+          "type": "String",
+          "string": "object(t)"
+        }
+      ],
+      "values": [
+        {
+          "type": "Bool",
+          "tag": "!irtype",
+          "bool": true
+        },
+        {
+          "type": "Null",
+          "tag": "!irtype"
+        },
+        {
+          "type": "Number",
+          "tag": "!irtype",
+          "int": 1
+        },
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": ".[number]"
+            },
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "int"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Null",
+                  "tag": "!not"
+                }
+              ]
+            }
+          ],
+          "tag": "!and"
+        },
+        {
+          "type": "Object",
+          "tag": "!bracket.irtype"
+        },
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": ".[object]"
+            },
+            {
+              "type": "Null",
+              "tag": "!all.t"
+            }
+          ],
+          "tag": "!and"
+        }
+      ]
+    }
+  ]
+}
+-- 043/encoded.tony --
+context: tony-format/context
+signature:
+  name: tony-base
+define:
+  bool: !irtype true
+  "null": !irtype null
+  number: !irtype 1
+  int: !and
+  - .[number]
+  - int: !not null
+  object: !irtype {}
+  object(t): !and
+  - .[object]
+  - !all.t null
+-- 044/in.tony --
+a: {x: 1}
+b: {x: 2}
+-- 044/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "x"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "x"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ]
+}
+-- 044/encoded.tony --
+a: {
+  x: 1
+}
+b: {
+  x: 2
+}
+-- 045/in.tony --
+a: 1
+<<: x
+<<: y
+b: 2
+-- 045/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "Null"
+    },
+    {
+      "type": "Null"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "String",
+      "string": "x"
+    },
+    {
+      "type": "String",
+      "string": "y"
+    },
+    {
+      "type": "Number",
+      "int": 2
+    }
+  ]
+}
+-- 045/encoded.tony --
+a: 1
+<<: x
+<<: y
+b: 2
+-- 046/in.tony --
+[{a: 1}, {a: 2}]
+-- 046/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket"
+    },
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 046/encoded.tony --
+[
+  {
+    a: 1
+  }
+  {
+    a: 2
+  }
+]
+-- 047/in.tony --
+{4294967295: a, 0: b}
+-- 047/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "Number",
+      "int": 0
+    },
+    {
+      "type": "Number",
+      "int": 4294967295
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "tag": "!bracket.sparsearray"
+}
+-- 047/encoded.tony --
+!sparsearray
+{
+  0: b
+  4294967295: a
+}
+-- 048/in.tony --
+-
+  x
+-- 048/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "x"
+    }
+  ]
+}
+-- 048/encoded.tony --
+- x
+-- 049/in.tony --
+- # c
+  x
+-- 049/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "x"
+    }
+  ]
+}
+-- 049/encoded.tony --
+- x
+-- 050/in.tony --
+-
+  a: 1
+-- 050/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ]
+    }
+  ]
+}
+-- 050/encoded.tony --
+- a: 1
+-- 051/in.tony --
+- !t x
+-- 051/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "tag": "!t",
+      "string": "x"
+    }
+  ]
+}
+-- 051/encoded.tony --
+- !t x
+-- 052/in.tony --
+- !t
+  x
+-- 052/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "tag": "!t",
+      "string": "x"
+    }
+  ]
+}
+-- 052/encoded.tony --
+- !t x
+-- 053/in.tony --
+- !t # c
+  x
+-- 053/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "tag": "!t",
+      "string": "x"
+    }
+  ]
+}
+-- 053/encoded.tony --
+- !t x
+-- 054/in.tony --
+- !t x # c
+-- 054/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "tag": "!t",
+      "string": "x"
+    }
+  ]
+}
+-- 054/encoded.tony --
+- !t x
+-- 055/in.tony --
+- x # c
+- y
+-- 055/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "x"
+    },
+    {
+      "type": "String",
+      "string": "y"
+    }
+  ]
+}
+-- 055/encoded.tony --
+- x
+- y
+-- 056/in.tony --
+- !not
+{
+  a: 1
+}
+-- 056/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket.not"
+    }
+  ]
+}
+-- 056/encoded.tony --
+- !not
+{
+  a: 1
+}
+-- 057/in.tony --
+- !not
+[
+  1
+]
+-- 057/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket.not"
+    }
+  ]
+}
+-- 057/encoded.tony --
+- !not
+[
+  1
+]
+-- 058/in.tony --
+-
+{a: 1}
+-- 058/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ]
+}
+-- 058/encoded.tony --
+- {
+  a: 1
+}
+-- 059/in.tony --
+- !t
+  # c
+[1]
+-- 059/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket.t"
+    }
+  ]
+}
+-- 059/encoded.tony --
+- !t
+[
+  1
+]
+-- 060/in.tony --
+a:
+- !not
+{
+  a: 1
+}
+- 2
+-- 060/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ],
+          "tag": "!bracket.not"
+        },
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ]
+    }
+  ]
+}
+-- 060/encoded.tony --
+a:
+- !not
+{
+  a: 1
+}
+- 2

@@ -118,6 +118,7 @@ func TestConformancePatch(t *testing.T) {
 				if err == nil {
 					t.Fatalf("want an error, got\n%s", encode.MustString(got))
 				}
+				checkError(t, err, c.files["error"])
 				return
 			}
 			if err != nil {
@@ -228,5 +229,67 @@ func TestConformanceDiff(t *testing.T) {
 				t.Errorf("Reverse(Reverse(diff)) != diff\n%s\n---\n%s", gotS, r)
 			}
 		})
+	}
+}
+
+func TestConformanceParse(t *testing.T) {
+	for _, c := range loadConformance(t, "parse") {
+		t.Run(c.name, func(t *testing.T) {
+			got := c.node(t, "in.tony")
+			want := &ir.Node{}
+			if err := json.Unmarshal([]byte(c.files["ir.json"]), want); err != nil {
+				t.Fatalf("ir.json: %v", err)
+			}
+			if ok, g, w := irEqual(got, want); !ok {
+				t.Errorf("IR differs\ngot  %s\nwant %s", g, w)
+			}
+			// The contract: encoded.tony, and the implementation's own encoding,
+			// read back as the same value.
+			if ok, g, w := irEqual(c.node(t, "encoded.tony"), got); !ok {
+				t.Errorf("encoded.tony reads as another value\ngot  %s\nwant %s", g, w)
+			}
+			enc := encode.MustString(got)
+			back, err := parse.Parse([]byte(enc))
+			if err != nil {
+				t.Fatalf("own encoding does not parse: %v\n%s", err, enc)
+			}
+			if ok, g, w := irEqual(back, got); !ok {
+				t.Errorf("own encoding reads as another value\ngot  %s\nwant %s", g, w)
+			}
+
+			// go-tony: the IR is ir.json with its presentation tags too, and the
+			// normalized encoding is encoded.tony.
+			gj, _ := json.Marshal(got)
+			wj, _ := json.Marshal(want)
+			if !bytes.Equal(gj, wj) {
+				t.Errorf("IR with presentation differs\ngot  %s\nwant %s", gj, wj)
+			}
+			if w := trimmed(c.files["encoded.tony"]); enc != w {
+				t.Errorf("encoding differs\ngot\n%s\nwant\n%s", enc, w)
+			}
+		})
+	}
+}
+
+func TestConformanceRefuse(t *testing.T) {
+	for _, c := range loadConformance(t, "refuse") {
+		t.Run(c.name, func(t *testing.T) {
+			n, err := parse.Parse([]byte(c.files["in.tony"]))
+			if err == nil {
+				t.Fatalf("accepted %q as\n%s", c.files["in.tony"], encode.MustString(n))
+			}
+			checkError(t, err, c.files["error"])
+		})
+	}
+}
+
+// checkError holds go-tony to a case's error part: its message says what each
+// line of the part says.
+func checkError(t *testing.T, err error, part string) {
+	t.Helper()
+	for _, want := range strings.Split(trimmed(part), "\n") {
+		if want != "" && !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not say %q", err, want)
+		}
 	}
 }

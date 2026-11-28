@@ -418,7 +418,7 @@ zz: 2
 !key(name)
 - imagePullPolicy: Never
 -- 027/error --
-patch element has no key
+has no "name" to merge by
 -- 028/doc.tony --
 
 - image: x
