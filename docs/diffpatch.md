@@ -153,9 +153,8 @@ The round trip holds either way: `Patch(a, DiffWith(a, b, DiffComments(true)),
 Comments(true))` is `b`, comments included.
 
 Matching is blind to comments in both directions and has no option: a match asks
-about the value and sees through what was said about it.  The format says
-comments should be matchable and the tooling does not yet do it -- issue
-8241kcggh12krgh4g1n0.
+about the value and sees through what was said about it.  A pattern asks about
+comments explicitly, with `!comment` (see matchpatch.md).
 
 In `o`, all of this is `-c`: `o diff -c`, `o patch -c`, and `o get -c` / `o list
 -c` for answering with the node as it stands rather than the value a path names.
