@@ -349,3 +349,170 @@ func TestConformanceComments(t *testing.T) {
 		})
 	}
 }
+
+// sortFields orders every object's fields by key, so that irEqual compares them
+// as a set: what "the same document" means for a diff, which is order-blind.
+func sortFields(n *ir.Node) *ir.Node {
+	if n == nil {
+		return nil
+	}
+	if n.Type == ir.ObjectType {
+		idx := make([]int, len(n.Fields))
+		for i := range idx {
+			idx[i] = i
+		}
+		key := func(i int) string { return string(must(json.Marshal(n.Fields[i]))) }
+		sort.SliceStable(idx, func(a, b int) bool { return key(idx[a]) < key(idx[b]) })
+		fs, vs := make([]*ir.Node, len(idx)), make([]*ir.Node, len(idx))
+		for i, j := range idx {
+			fs[i], vs[i] = n.Fields[j], n.Values[j]
+		}
+		n.Fields, n.Values = fs, vs
+	}
+	for _, v := range n.Values {
+		sortFields(v)
+	}
+	sortFields(n.Comment)
+	return n
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+// sameDocument: the same data, with every comment where the other has it.
+func sameDocument(a, b *ir.Node) (bool, string, string) {
+	return irEqual(sortFields(a.Clone()), sortFields(b.Clone()))
+}
+
+func hasComment(n *ir.Node) bool {
+	found := false
+	_ = n.Visit(func(x *ir.Node, _ bool) (bool, error) {
+		found = found || x.Type == ir.CommentType || x.Comment != nil
+		return true, nil
+	})
+	return found
+}
+
+func writeWithComments(t *testing.T, n *ir.Node) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := encode.Encode(n, &b, encode.EncodeComments(true)); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func TestConformancePatchComments(t *testing.T) {
+	keep := parse.ParseComments(true)
+	for _, c := range loadConformance(t, "patch-comments") {
+		t.Run(c.name, func(t *testing.T) {
+			kept, err := Patch(c.node(t, "doc.tony", keep), c.node(t, "patch.tony", keep), mergeop.Comments(true))
+			_, plainErr := Patch(c.node(t, "doc.tony", keep), c.node(t, "patch.tony", keep))
+			if c.has("error") {
+				if err == nil || plainErr == nil {
+					t.Fatalf("want a refusal with comments kept and without: got %v, %v", err, plainErr)
+				}
+				checkError(t, err, c.files["error"])
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok, g, w := irEqual(kept, c.node(t, "want.tony", keep)); !ok {
+				t.Errorf("comments kept: IR differs\ngot  %s\nwant %s", g, w)
+			}
+			// The contract without the option: no comment survives, neither the
+			// patch's nor the document's, and the data is the same.
+			dropped, err := Patch(c.node(t, "doc.tony", keep), c.node(t, "patch.tony", keep))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if hasComment(dropped) {
+				t.Errorf("comments dropped: one survived\n%s", writeWithComments(t, dropped))
+			}
+			if ok, g, w := irEqual(dropped, c.node(t, "want.tony")); !ok {
+				t.Errorf("comments dropped: IR differs\ngot  %s\nwant %s", g, w)
+			}
+			// go-tony: the kept result is written as want.tony is.
+			if c.has("gap") {
+				t.Logf("go-tony's encoding is not checked: %s", trimmed(c.files["gap"]))
+			} else if g := writeWithComments(t, kept); g != c.files["want.tony"] {
+				t.Errorf("encoding differs\ngot\n%q\nwant\n%q", g, c.files["want.tony"])
+			}
+		})
+	}
+}
+
+func TestConformanceDiffComments(t *testing.T) {
+	keep := parse.ParseComments(true)
+	for _, c := range loadConformance(t, "diff-comments") {
+		t.Run(c.name, func(t *testing.T) {
+			a, b := c.node(t, "a.tony", keep), c.node(t, "b.tony", keep)
+
+			// Asked about comments: a delta, and it arrives at b, comments included.
+			d := DiffWith(a.Clone(), b.Clone(), DiffComments(true))
+			if d == nil {
+				t.Fatal("no delta between documents whose comments differ")
+			}
+			got, err := Patch(a.Clone(), d.Clone(), mergeop.Comments(true))
+			if err != nil {
+				t.Fatalf("Patch(a, DiffWith(a, b)): %v", err)
+			}
+			if ok, g, w := sameDocument(got, b); !ok {
+				t.Errorf("Patch(a, DiffWith(a, b)) is not b\ngot  %s\nwant %s", g, w)
+			}
+			if c.has("diff.tony") {
+				got, err := Patch(a.Clone(), c.node(t, "diff.tony", keep), mergeop.Comments(true))
+				if err != nil {
+					t.Fatalf("Patch(a, diff.tony): %v", err)
+				}
+				if ok, g, w := sameDocument(got, b); !ok {
+					t.Errorf("Patch(a, diff.tony) is not b\ngot  %s\nwant %s", g, w)
+				}
+				// go-tony: DiffWith writes diff.tony as recorded.
+				if g := writeWithComments(t, d); g != c.files["diff.tony"] {
+					t.Errorf("diff differs\ngot\n%q\nwant\n%q", g, c.files["diff.tony"])
+				}
+			}
+
+			// Not asked: blind. The same data diffs to nothing, and other data
+			// to a delta that arrives at b's data.
+			plain := Diff(a.Clone(), b.Clone())
+			if mergeop.RawEqual(a, b) {
+				if plain != nil {
+					t.Errorf("a comment-only change has a plain diff\n%s", writeWithComments(t, plain))
+				}
+				return
+			}
+			if plain == nil {
+				t.Fatal("no plain diff between different data")
+			}
+			pgot, err := Patch(a.Clone(), plain)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !mergeop.RawEqual(pgot, b) {
+				t.Errorf("Patch(a, Diff(a, b)) is not b's data\n%s", writeWithComments(t, pgot))
+			}
+		})
+	}
+}
+
+func TestConformanceMatchComments(t *testing.T) {
+	keep := parse.ParseComments(true)
+	for _, c := range loadConformance(t, "match-comments") {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := Match(c.node(t, "doc.tony", keep), c.node(t, "match.tony", keep))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := trimmed(c.files["want"]) == "true"; got != want {
+				t.Errorf("got %t want %t", got, want)
+			}
+		})
+	}
+}

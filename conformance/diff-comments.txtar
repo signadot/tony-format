@@ -1,0 +1,319 @@
+Diffs of documents read with comments kept. Asked about comments, a diff of a
+and b, applied keeping comments, is b with every comment in place. Not asked, a
+diff is blind: a comment-only change diffs to nothing, and any other to a delta
+that gives b's data (docs/diffpatch.md, Comments).
+
+000-014  comment changes at each position, alone and with a value change; an
+         array element's comment once panicked the by-index diff.
+015-021  a commented element inserted, deleted or replaced: the !insert or !delete
+         sits inside the comment wrapper.
+
+diff.tony is go-tony's diff, written with comments; it applies too. It is left
+out of 015-017 and 019-021, whose written diffs read back with the comment moved
+(9ttq0nqnh12krfk11dng).
+-- 000/about --
+TestDiffComments: a head comment changed
+-- 000/a.tony --
+# old
+name: svc
+-- 000/b.tony --
+# new
+name: svc
+-- 000/diff.tony --
+!comment
+head:
+- "# new"
+-- 001/about --
+TestDiffComments: a head comment added
+-- 001/a.tony --
+name: svc
+-- 001/b.tony --
+# new
+name: svc
+-- 001/diff.tony --
+!comment
+head:
+- "# new"
+-- 002/about --
+TestDiffComments: a head comment removed
+-- 002/a.tony --
+# old
+name: svc
+-- 002/b.tony --
+name: svc
+-- 002/diff.tony --
+!comment
+head: []
+-- 003/about --
+TestDiffComments: a line comment changed
+-- 003/a.tony --
+name: svc # old
+-- 003/b.tony --
+name: svc # new
+-- 003/diff.tony --
+name: !comment
+  line:
+  - " # new"
+-- 004/about --
+TestDiffComments: a comment on a nested value
+-- 004/a.tony --
+a:
+  # old
+  b: 1
+-- 004/b.tony --
+a:
+  # new
+  b: 1
+-- 004/diff.tony --
+a: !comment
+  head:
+  - "# new"
+-- 005/about --
+TestDiffComments: a comment and a value together
+-- 005/a.tony --
+# old
+name: was
+-- 005/b.tony --
+# new
+name: now
+-- 005/diff.tony --
+!comment
+head:
+- "# new"
+value:
+  name: !replace
+    from: was
+    to: now
+-- 006/about --
+TestDiffComments: both positions at once
+-- 006/a.tony --
+# oldh
+name: svc # oldl
+-- 006/b.tony --
+# newh
+name: svc # newl
+-- 006/diff.tony --
+!comment
+head:
+- "# newh"
+value:
+  name: !comment
+    line:
+    - " # newl"
+-- 007/about --
+TestDiffComments: head changed, line untouched
+-- 007/a.tony --
+# oldh
+name: svc # keep
+-- 007/b.tony --
+# newh
+name: svc # keep
+-- 007/diff.tony --
+!comment
+head:
+- "# newh"
+-- 008/about --
+TestDiffComments: line removed, head untouched
+-- 008/a.tony --
+# keep
+name: svc # gone
+-- 008/b.tony --
+# keep
+name: svc
+-- 008/diff.tony --
+name: !comment
+  line: []
+-- 009/about --
+TestDiffComments: a comment on an array element
+-- 009/a.tony --
+items:
+- # old
+  a
+- b
+-- 009/b.tony --
+items:
+- # new
+  a
+- b
+-- 009/diff.tony --
+items: !arraydiff
+  0: !comment
+    head:
+    - "# new"
+-- 010/about --
+TestDiffComments: a comment added to an array element
+-- 010/a.tony --
+items:
+- a
+- b
+-- 010/b.tony --
+items:
+- # new
+  a
+- b
+-- 010/diff.tony --
+items: !arraydiff
+  0: !comment
+    head:
+    - "# new"
+-- 011/about --
+TestDiffComments: a comment removed from an array element
+-- 011/a.tony --
+items:
+- # old
+  a
+- b
+-- 011/b.tony --
+items:
+- a
+- b
+-- 011/diff.tony --
+items: !arraydiff
+  0: !comment
+    head: []
+-- 012/about --
+TestDiffComments: a comment on the last element
+-- 012/a.tony --
+items:
+- a
+- # old
+  b
+-- 012/b.tony --
+items:
+- a
+- # new
+  b
+-- 012/diff.tony --
+items: !arraydiff
+  1: !comment
+    head:
+    - "# new"
+-- 013/about --
+TestDiffComments: a line comment on an array element
+-- 013/a.tony --
+items:
+- a # old
+- b
+-- 013/b.tony --
+items:
+- a # new
+- b
+-- 013/diff.tony --
+items: !arraydiff
+  0: !comment
+    line:
+    - " # new"
+-- 014/about --
+TestDiffComments: a comment on an element of an array of objects
+-- 014/a.tony --
+items:
+- # old
+  name: a
+- name: b
+-- 014/b.tony --
+items:
+- # new
+  name: a
+- name: b
+-- 014/diff.tony --
+items: !arraydiff
+  0: !comment
+    head:
+    - "# new"
+-- 015/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: a commented element inserted before a kept one
+-- 015/a.tony --
+items:
+- a
+- b
+-- 015/b.tony --
+items:
+- a
+- # c
+  c
+- b
+-- 016/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: a commented element inserted first
+-- 016/a.tony --
+items:
+- a
+- b
+-- 016/b.tony --
+items:
+- # c
+  c
+- a
+- b
+-- 017/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: two commented elements inserted
+-- 017/a.tony --
+items:
+- a
+- b
+-- 017/b.tony --
+items:
+- a
+- # c
+  c
+- # d
+  d
+- b
+-- 018/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: a commented object inserted before a kept one
+-- 018/a.tony --
+items:
+- name: a
+- name: b
+-- 018/b.tony --
+items:
+- name: a
+- # c
+  name: c
+- name: b
+-- 018/diff.tony --
+items: !arraydiff
+  1: !comment
+    head:
+    - "# c"
+    value:
+      name: !replace
+        from: b
+        to: c
+  2: !insert
+    name: b
+-- 019/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: a commented element deleted before a kept one
+-- 019/a.tony --
+items:
+- a
+- # c
+  c
+- b
+-- 019/b.tony --
+items:
+- a
+- b
+-- 020/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: a commented element replaced by a commented one
+-- 020/a.tony --
+items:
+- a
+- # c
+  c
+- b
+-- 020/b.tony --
+items:
+- a
+- # d
+  d: 1
+- b
+-- 021/about --
+TestDiffCommentsArrayElementInsertedOrDeleted: a commented element appended
+-- 021/a.tony --
+items:
+- a
+-- 021/b.tony --
+items:
+- a
+- # b
+  b
