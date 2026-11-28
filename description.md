@@ -39,8 +39,8 @@ items:
 - b
 ```
 
-The comment moved from the inserted element to the array. Found while recording conformance/diff-comments.txtar: cases 015-021 (from TestDiffCommentsArrayElementInsertedOrDeleted) all show it. For a deletion the stray comment appears on the array where b has none; for a replace, both old and new comments end up on the element.
+The comment moved from the inserted element to the array. Found while recording conformance/diff-comments.txtar: cases 015-017 and 019-021 (from TestDiffCommentsArrayElementInsertedOrDeleted) show it; 018, a commented object inserted, diffs to another shape and reads back correctly. For a deletion the stray comment appears on the array where b has none; for a replace, both old and new comments end up on the element.
 
 ## Proposed
 
-The encoder would write a head comment on a block object's first value below the key, as `k:\n  # c\n  v`, the form that reads back as written. The conformance corpus would then record diff.tony for 015-021, and a check that a written diff read back applies.
+The encoder would write a head comment on a block object's first value below the key, as `k:\n  # c\n  v`, the form that reads back as written. The conformance corpus would then record diff.tony for those six, and a check that a written diff read back applies.
