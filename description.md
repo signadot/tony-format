@@ -17,7 +17,17 @@ which reads back as `<# c>{a: 1, b: 2}`. The spelling `a:\n  # c\n  1` reads bac
 Parsing never produces this shape from block text, so parse/encode round trips do not show it. Diff does: a comment-keeping diff of an array in which a commented element is inserted, deleted or replaced puts the element's comment on the first value of the `!arraydiff` object. Applied in memory the diff is right; written and read back it is not:
 
 ```
-$ o diff -c a.tony b.tony      # a: items [a, b]; b: items [a, <# c> c, b]
+$ cat a.tony
+items:
+- a
+- b
+$ cat b.tony
+items:
+- a
+- # c
+  c
+- b
+$ o diff -c a.tony b.tony > d.tony; cat d.tony
 items: !arraydiff
   # c
   1: !insert c
