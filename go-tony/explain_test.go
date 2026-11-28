@@ -243,24 +243,6 @@ func TestTraceFailureIsTheSame(t *testing.T) {
 	}
 }
 
-// TestExplainDoesNotChangeTheVerdict: an explanation is a channel of its own;
-// asking for one must not change the answer.
-func TestExplainDoesNotChangeTheVerdict(t *testing.T) {
-	for _, test := range matchTests {
-		doc, pat := mustParse(t, test.in), mustParse(t, test.match)
-		plain, plainErr := Match(doc, pat)
-		var why Explanation
-		explained, err := Match(doc, pat, Explaining(&why))
-		if explained != plain || (err == nil) != (plainErr == nil) {
-			t.Errorf("%q vs %q: plain %v/%v, explained %v/%v",
-				test.in, test.match, plain, plainErr, explained, err)
-		}
-		if plainErr == nil && !plain && len(why.Failures) == 0 {
-			t.Errorf("%q vs %q: no failure said why", test.in, test.match)
-		}
-	}
-}
-
 // TestExplainDoesNotInventErrors: a match which stops at the first failure
 // never reaches the rest of the pattern.  Walking on to collect the other
 // failures must not report an error the match itself would never have found.

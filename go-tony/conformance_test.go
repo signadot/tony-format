@@ -1,0 +1,232 @@
+package tony
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"golang.org/x/tools/txtar"
+
+	"github.com/signadot/tony-format/go-tony/encode"
+	"github.com/signadot/tony-format/go-tony/ir"
+	"github.com/signadot/tony-format/go-tony/libdiff"
+	"github.com/signadot/tony-format/go-tony/mergeop"
+	"github.com/signadot/tony-format/go-tony/parse"
+)
+
+// The conformance corpus (../conformance, described in its README) is the
+// language-neutral statement of what parse, patch, match, trim and diff do. Each
+// test below checks go-tony against the corpus's contract, and then against what
+// is true of go-tony alone (its normalized encoding, libdiff.Reverse), which the
+// corpus records but does not require of other implementations.
+
+const conformanceDir = "../conformance"
+
+type conformanceCase struct {
+	name  string
+	files map[string]string
+}
+
+func (c *conformanceCase) has(f string) bool {
+	_, ok := c.files[f]
+	return ok
+}
+
+func (c *conformanceCase) node(t *testing.T, f string) *ir.Node {
+	t.Helper()
+	n, err := parse.Parse([]byte(c.files[f]))
+	if err != nil {
+		t.Fatalf("parse %s: %v\n%s", f, err, c.files[f])
+	}
+	return n
+}
+
+func loadConformance(t *testing.T, op string) []*conformanceCase {
+	t.Helper()
+	path := filepath.Join(conformanceDir, op+".txtar")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// go-tony outside this repository (e.g. the module cache) has no corpus.
+			t.Skipf("no corpus at %s", path)
+		}
+		t.Fatal(err)
+	}
+	ar := txtar.Parse(data)
+	byName := map[string]*conformanceCase{}
+	var cases []*conformanceCase
+	for _, f := range ar.Files {
+		name, file, ok := strings.Cut(f.Name, "/")
+		if !ok {
+			t.Fatalf("%s: section %q is not <case>/<file>", path, f.Name)
+		}
+		c := byName[name]
+		if c == nil {
+			c = &conformanceCase{name: name, files: map[string]string{}}
+			byName[name] = c
+			cases = append(cases, c)
+		}
+		c.files[file] = string(f.Data)
+	}
+	sort.SliceStable(cases, func(i, j int) bool { return cases[i].name < cases[j].name })
+	return cases
+}
+
+// irEqual is the corpus's notion of equal values: equal IR, as docs/ir.md gives
+// it in JSON -- type, tag, fields in order, values and comments -- with
+// presentation tags (ir.IsPresentation) left out, since they say how a value
+// was written and not what it is.
+func irEqual(a, b *ir.Node) (bool, string, string) {
+	ja, err := json.Marshal(stripPresentation(a.Clone()))
+	if err != nil {
+		return false, err.Error(), ""
+	}
+	jb, err := json.Marshal(stripPresentation(b.Clone()))
+	if err != nil {
+		return false, "", err.Error()
+	}
+	return bytes.Equal(ja, jb), string(ja), string(jb)
+}
+
+func stripPresentation(n *ir.Node) *ir.Node {
+	if n == nil {
+		return nil
+	}
+	n.Tag = ir.StripPresentation(n.Tag)
+	for _, f := range n.Fields {
+		stripPresentation(f)
+	}
+	for _, v := range n.Values {
+		stripPresentation(v)
+	}
+	stripPresentation(n.Comment)
+	return n
+}
+
+func trimmed(s string) string { return strings.TrimSpace(s) }
+
+func TestConformancePatch(t *testing.T) {
+	for _, c := range loadConformance(t, "patch") {
+		t.Run(c.name, func(t *testing.T) {
+			doc, patch := c.node(t, "doc.tony"), c.node(t, "patch.tony")
+			got, err := Patch(doc, patch)
+			if c.has("error") {
+				if err == nil {
+					t.Fatalf("want an error, got\n%s", encode.MustString(got))
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := c.node(t, "want.tony")
+			if ok, g, w := irEqual(got, want); !ok {
+				t.Errorf("IR differs\ngot  %s\nwant %s", g, w)
+			}
+			// go-tony: the result encodes as want.tony is written.
+			if g, w := trimmed(encode.MustString(got)), trimmed(c.files["want.tony"]); g != w {
+				t.Errorf("encoding differs\ngot\n%s\nwant\n%s", g, w)
+			}
+		})
+	}
+}
+
+func TestConformanceMatch(t *testing.T) {
+	for _, c := range loadConformance(t, "match") {
+		t.Run(c.name, func(t *testing.T) {
+			doc, pat := c.node(t, "doc.tony"), c.node(t, "match.tony")
+			got, err := Match(doc, pat)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := trimmed(c.files["want"]) == "true"; got != want {
+				t.Errorf("got %t want %t", got, want)
+			}
+			// go-tony: asking for an explanation does not change the verdict, and
+			// a failed match says why.
+			var why Explanation
+			explained, err := Match(doc, pat, Explaining(&why))
+			if err != nil || explained != got {
+				t.Errorf("explained %t/%v, plain %t", explained, err, got)
+			}
+			if !got && len(why.Failures) == 0 {
+				t.Error("no failure said why")
+			}
+		})
+	}
+}
+
+func TestConformanceTrim(t *testing.T) {
+	for _, c := range loadConformance(t, "trim") {
+		t.Run(c.name, func(t *testing.T) {
+			doc := c.node(t, "doc.tony")
+			got := Trim(c.node(t, "match.tony"), doc)
+			want := c.node(t, "want.tony")
+			if ok, g, w := irEqual(got, want); !ok {
+				t.Errorf("IR differs\ngot  %s\nwant %s", g, w)
+			}
+			if g, w := encode.MustString(got), encode.MustString(want); g != w {
+				t.Errorf("encoding differs\ngot\n%s\nwant\n%s", g, w)
+			}
+		})
+	}
+}
+
+func TestConformanceDiff(t *testing.T) {
+	for _, c := range loadConformance(t, "diff") {
+		t.Run(c.name, func(t *testing.T) {
+			a, b := c.node(t, "a.tony"), c.node(t, "b.tony")
+			diff := Diff(a, b)
+
+			// The contract: the diff applies to a and gives b, as data.
+			if diff != nil {
+				got, err := Patch(a.Clone(), diff)
+				if err != nil {
+					t.Fatalf("Patch(a, Diff(a, b)): %v", err)
+				}
+				if !mergeop.RawEqual(got, b) {
+					t.Errorf("Patch(a, Diff(a, b)) is not b\ngot\n%s\ndiff\n%s",
+						encode.MustString(got), encode.MustString(diff))
+				}
+			}
+			if !c.has("diff.tony") {
+				if diff != nil {
+					t.Errorf("want no diff, got\n%s", encode.MustString(diff))
+				}
+				return
+			}
+			// The recorded diff applies too, whoever produced it.
+			got, err := Patch(a.Clone(), c.node(t, "diff.tony"))
+			if err != nil {
+				t.Fatalf("Patch(a, diff.tony): %v", err)
+			}
+			if !mergeop.RawEqual(got, b) {
+				t.Errorf("Patch(a, diff.tony) is not b\ngot\n%s", encode.MustString(got))
+			}
+
+			// go-tony: Diff produces diff.tony as written, and reverses twice to itself.
+			if diff == nil {
+				t.Fatalf("got no diff, want\n%s", c.files["diff.tony"])
+			}
+			gotS := trimmed(encode.MustString(diff))
+			if w := trimmed(c.files["diff.tony"]); gotS != w {
+				t.Errorf("diff differs\ngot\n%s\nwant\n%s", gotS, w)
+			}
+			rev, err := libdiff.Reverse(diff)
+			if err != nil {
+				t.Fatal(err)
+			}
+			revrev, err := libdiff.Reverse(rev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r := trimmed(encode.MustString(revrev)); r != gotS {
+				t.Errorf("Reverse(Reverse(diff)) != diff\n%s\n---\n%s", gotS, r)
+			}
+		})
+	}
+}

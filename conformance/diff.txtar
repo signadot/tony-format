@@ -1,0 +1,255 @@
+-- 000/a.tony --
+
+f1: a
+f2: a
+f3: a
+f4: a
+f5:
+  f5a: 1
+  f5b: !b2 2
+-- 000/b.tony --
+
+f0: b
+f1: b
+f2: b
+f5:
+  f5a: 1
+-- 000/diff.tony --
+
+f0: !insert b
+f1: !replace
+  from: a
+  to: b
+f2: !replace
+  from: a
+  to: b
+f3: !delete a
+f4: !delete a
+f5:
+  f5b: !delete(b2) 2
+-- 001/a.tony --
+
+- 1
+- 2
+- 3
+- 3
+- 3
+- 7
+- 8
+-- 001/b.tony --
+
+- 2
+- 3
+- 3
+- 3
+- 4
+- 7
+- 9
+-- 001/diff.tony --
+
+!arraydiff
+0: !delete 1
+5: !insert 4
+7: !replace
+  from: 8
+  to: 9
+-- 002/a.tony --
+
+- 1
+- 2
+- hello 
+- hello
+- hellp 
+- 7
+- 8
+-- 002/b.tony --
+
+- 2
+- hello
+- hello 
+- hello
+- 4
+- 7
+- 9
+-- 002/diff.tony --
+
+!arraydiff
+0: !delete 1
+4: !replace
+  from: hellp
+  to: hello
+5: !insert 4
+7: !replace
+  from: 8
+  to: 9
+-- 003/a.tony --
+
+f1: hello
+f2: a
+f3: a
+f4: a
+f5:
+  f5a: 1
+  f5b: 2
+-- 003/b.tony --
+
+f0: b
+f1: he11o
+f2: b
+f5:
+  f5a: 1
+-- 003/diff.tony --
+
+f0: !insert b
+f1: !strdiff(false)
+  2: !replace
+    from: ll
+    to: "11"
+f2: !replace
+  from: a
+  to: b
+f3: !delete a
+f4: !delete a
+f5:
+  f5b: !delete 2
+-- 004/a.tony --
+hello
+-- 004/b.tony --
+he11o
+-- 004/diff.tony --
+
+!strdiff(false)
+2: !replace
+  from: ll
+  to: "11"
+-- 005/a.tony --
+!a hello
+-- 005/b.tony --
+!b hello
+-- 005/diff.tony --
+!retag(a,b) null
+-- 006/a.tony --
+!a hello
+-- 006/b.tony --
+!b hell0
+-- 006/diff.tony --
+
+!strdiff(false).retag(a,b)
+4: !replace
+  from: o
+  to: "0"
+-- 007/a.tony --
+
+- 1
+- 2
+- !h 3
+- 4
+- 5
+-- 007/b.tony --
+
+- 1
+- 2
+- 4
+- 5
+-- 007/diff.tony --
+
+!arraydiff
+2: !delete(h) 3
+-- 008/a.tony --
+
+- 1
+- 2
+- 3
+- 4
+- 5
+-- 008/b.tony --
+
+- 1
+- 2
+- 4
+- !j 5
+-- 008/diff.tony --
+
+!arraydiff
+2: !delete 3
+4: !addtag(j) null
+-- 009/a.tony --
+
+!key(name)
+- name: 1
+- name: 2
+- name: 3
+- name: 4
+- name: 5
+-- 009/b.tony --
+
+!key(name)
+- name: 1
+- name: 2
+- name: 4
+- !j 
+  name: 5
+-- 009/diff.tony --
+
+!key(name)
+- !delete
+  name: 3
+- !addtag(j)
+  name: 5
+-- 010/a.tony --
+
+!key(name)
+- name: 1
+- name: 2
+- name: 3
+- name: 4
+- name: 5
+-- 010/b.tony --
+
+!key(name)
+- name: 1
+- name: 2
+- name: 4
+- name: !j 5
+-- 010/diff.tony --
+
+!key(name)
+- !delete
+  name: 3
+- name: !addtag(j) 5
+-- 011/a.tony --
+
+f1: 1
+f2: !j 2
+-- 011/b.tony --
+
+f1: 1
+f2: 2
+-- 011/diff.tony --
+
+f2: !rmtag(j) null
+-- 012/a.tony --
+
+f1: 1
+f2: 2
+-- 012/b.tony --
+
+f1: 1
+f2: !j 2
+-- 012/diff.tony --
+
+f2: !addtag(j) null
+-- 013/a.tony --
+
+f0:
+  f1: 1
+  f2: 2
+-- 013/b.tony --
+
+f0:
+  f1: 1
+  f2: !j 2
+-- 013/diff.tony --
+
+f0:
+  f2: !addtag(j) null

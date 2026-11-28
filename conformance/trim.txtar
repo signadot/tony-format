@@ -1,0 +1,111 @@
+-- 000/doc.tony --
+a: b
+c: d
+e: f
+-- 000/match.tony --
+a: b
+c: d
+-- 000/want.tony --
+a: b
+c: d
+-- 001/doc.tony --
+a: b
+-- 001/match.tony --
+a: !or [ b, c, d ]
+-- 001/want.tony --
+a: b
+-- 002/doc.tony --
+a: x
+b: y
+-- 002/match.tony --
+a: !or [ b, c, d ]
+b: y
+-- 002/want.tony --
+b: y
+-- 003/doc.tony --
+a: b
+c: x
+-- 003/match.tony --
+a: !not.or [ b, c, d ]
+c: x
+-- 003/want.tony --
+c: x
+-- 004/doc.tony --
+a: hello
+b: world
+-- 004/match.tony --
+a: !glob 'h*'
+b: world
+-- 004/want.tony --
+a: hello
+b: world
+-- 005/doc.tony --
+a: hello
+b: world
+-- 005/match.tony --
+a: !glob 'x*'
+b: world
+-- 005/want.tony --
+b: world
+-- 006/doc.tony --
+a: b
+c: d
+-- 006/match.tony --
+a: b
+-- 006/want.tony --
+a: b
+-- 007/doc.tony --
+a: b
+c: d
+-- 007/match.tony --
+c: d
+-- 007/want.tony --
+c: d
+-- 008/doc.tony --
+a:
+  x: 1
+  y: 2
+b: 3
+-- 008/match.tony --
+a:
+  x: 1
+b: 3
+-- 008/want.tony --
+a:
+  x: 1
+b: 3
+-- 009/doc.tony --
+- a: 1
+- b: 2
+- c: 3
+-- 009/match.tony --
+- a: 1
+- c: 3
+-- 009/want.tony --
+- a: 1
+- c: 3
+-- 010/doc.tony --
+a: b
+-- 010/match.tony --
+a: b
+c: null
+-- 010/want.tony --
+a: b
+-- 011/doc.tony --
+a: b
+-- 011/match.tony --
+a: b
+-- 011/want.tony --
+a: b
+-- 012/doc.tony --
+hello
+-- 012/match.tony --
+hello
+-- 012/want.tony --
+hello
+-- 013/doc.tony --
+42
+-- 013/match.tony --
+42
+-- 013/want.tony --
+42
