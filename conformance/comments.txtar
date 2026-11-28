@@ -5,9 +5,10 @@ with comments. A case's about part names the go-tony test it came from.
 A comment above a value is a comment node wrapping it; one after a value on its
 line is the value's comment field; one after the document is appended to the
 root's comment lines, after an empty line standing for a line comment it lacks
-(docs/ir.md). A key carries none: a comment above a key is on that key's value,
-or, above the first key, on the enclosing object. Likewise above an array's first
-'- ' is the array's, and after a '- ' is the element's (haw04psch12ksnn2j1n0).
+(docs/ir.md). A key carries none. Above an object's first key a comment is the
+object's; the first value's own is written after its key, above the value. Above
+any later key it is that key's value's. Likewise above an array's first '- ' is
+the array's, and after a '- ' is the element's (haw04psch12ksnn2j1n0).
 
 000-023  head, line and trailing comments on scalars, objects and arrays, and
          the IR shapes docs/ir.md gives them.
