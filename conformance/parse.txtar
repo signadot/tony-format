@@ -7,6 +7,8 @@ encoded.tony is go-tony's normalized form of it. Comments are dropped.
          two elements.
 047      the largest int key a sparse array indexes.
 048-060  a '- ' whose value is on the line below, or tagged (wddn9vfbh12ksq7nwsn0).
+061-064  a block literal with a comment on its opening line, read with comments
+         dropped (comments.txtar holds them kept).
 -- 000/in.tony --
 null
 -- 000/ir.json --
@@ -1949,3 +1951,67 @@ a:
   a: 1
 }
 - 2
+-- 061/in.tony --
+| # hello
+  I am an ape
+  null ape.
+-- 061/ir.json --
+{
+  "type": "String",
+  "string": "I am an ape\nnull ape.\n"
+}
+-- 061/encoded.tony --
+|
+  I am an ape
+  null ape.
+-- 062/in.tony --
+# what the value is
+| # how it is written
+  ape
+  ape
+-- 062/ir.json --
+{
+  "type": "String",
+  "string": "ape\nape\n"
+}
+-- 062/encoded.tony --
+|
+  ape
+  ape
+-- 063/in.tony --
+k: | # why
+  ape
+  ape
+-- 063/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "k"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "string": "ape\nape\n"
+    }
+  ]
+}
+-- 063/encoded.tony --
+k: |
+  ape
+  ape
+-- 064/in.tony --
+|- # why
+  ape
+  ape
+-- 064/ir.json --
+{
+  "type": "String",
+  "string": "ape\nape"
+}
+-- 064/encoded.tony --
+|-
+  ape
+  ape

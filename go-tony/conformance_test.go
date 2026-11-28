@@ -19,7 +19,8 @@ import (
 )
 
 // The conformance corpus (../conformance, described in its README) is the
-// language-neutral statement of what parse, patch, match, trim and diff do. Each
+// language-neutral statement of what a reader accepts and refuses, where
+// comments go, and what patch, match, trim and diff do. Each
 // test below checks go-tony against the corpus's contract, and then against what
 // is true of go-tony alone (its normalized encoding, libdiff.Reverse), which the
 // corpus records but does not require of other implementations.
@@ -36,9 +37,9 @@ func (c *conformanceCase) has(f string) bool {
 	return ok
 }
 
-func (c *conformanceCase) node(t *testing.T, f string) *ir.Node {
+func (c *conformanceCase) node(t *testing.T, f string, opts ...parse.ParseOption) *ir.Node {
 	t.Helper()
-	n, err := parse.Parse([]byte(c.files[f]))
+	n, err := parse.Parse([]byte(c.files[f]), opts...)
 	if err != nil {
 		t.Fatalf("parse %s: %v\n%s", f, err, c.files[f])
 	}
@@ -267,6 +268,9 @@ func TestConformanceParse(t *testing.T) {
 			if w := trimmed(c.files["encoded.tony"]); enc != w {
 				t.Errorf("encoding differs\ngot\n%s\nwant\n%s", enc, w)
 			}
+			if again := encode.MustString(back); again != enc {
+				t.Errorf("a second pass wrote\n%s\nafter\n%s", again, enc)
+			}
 		})
 	}
 }
@@ -291,5 +295,57 @@ func checkError(t *testing.T, err error, part string) {
 		if want != "" && !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not say %q", err, want)
 		}
+	}
+}
+
+func TestConformanceComments(t *testing.T) {
+	keep := parse.ParseComments(true)
+	write := func(t *testing.T, n *ir.Node) string {
+		t.Helper()
+		var b bytes.Buffer
+		if err := encode.Encode(n, &b, encode.EncodeComments(true)); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	for _, c := range loadConformance(t, "comments") {
+		t.Run(c.name, func(t *testing.T) {
+			got := c.node(t, "in.tony", keep)
+			want := &ir.Node{}
+			if err := json.Unmarshal([]byte(c.files["ir.json"]), want); err != nil {
+				t.Fatalf("ir.json: %v", err)
+			}
+			if ok, g, w := irEqual(got, want); !ok {
+				t.Errorf("IR differs\ngot  %s\nwant %s", g, w)
+			}
+			// The contract: encoded.tony, and the implementation's own encoding
+			// with comments, read back with every comment where it was.
+			if ok, g, w := irEqual(c.node(t, "encoded.tony", keep), got); !ok {
+				t.Errorf("encoded.tony reads as another document\ngot  %s\nwant %s", g, w)
+			}
+			enc := write(t, got)
+			back, err := parse.Parse([]byte(enc), keep)
+			if err != nil {
+				t.Fatalf("own encoding does not parse: %v\n%s", err, enc)
+			}
+			if ok, g, w := irEqual(back, got); !ok {
+				t.Errorf("own encoding reads as another document\ngot  %s\nwant %s", g, w)
+			}
+
+			// go-tony: the IR is ir.json with its presentation tags too, the
+			// encoding is encoded.tony, and writing what it reads back changes
+			// nothing.
+			gj, _ := json.Marshal(got)
+			wj, _ := json.Marshal(want)
+			if !bytes.Equal(gj, wj) {
+				t.Errorf("IR with presentation differs\ngot  %s\nwant %s", gj, wj)
+			}
+			if enc != c.files["encoded.tony"] {
+				t.Errorf("encoding differs\ngot\n%q\nwant\n%q", enc, c.files["encoded.tony"])
+			}
+			if again := write(t, back); again != enc {
+				t.Errorf("a second pass wrote\n%q\nafter\n%q", again, enc)
+			}
+		})
 	}
 }

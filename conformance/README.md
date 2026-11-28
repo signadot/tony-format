@@ -15,12 +15,14 @@ commentary; here it says where each range of cases came from.
 Section names are `<case>/<part>`: the case is a three-digit number, and the parts of
 one case share it. A part ending in `.tony` is a Tony document, `.json` a JSON one.
 
-Every Tony document is read with its comments dropped. Where comments go is a
-contract of its own, which the corpus does not state yet.
+Tony documents are read with their comments dropped, except in `comments.txtar`,
+where they are kept and where they go is the point. The operations' handling of
+comments is not stated yet.
 
 | file | parts | the case holds when |
 |---|---|---|
 | `parse.txtar` | `in.tony` `ir.json` `encoded.tony` | in reads as a value equal to ir.json; encoded.tony reads as that value too, and so does the implementation's own encoding of it |
+| `comments.txtar` | `about` `in.tony` `ir.json` `encoded.tony` | as for `parse.txtar`, with comments kept in reading and in writing; `about` names the go-tony test the case came from |
 | `refuse.txtar` | `in.tony` [`error`] | in is refused |
 | `patch.txtar` | `doc.tony` `patch.tony` `want.tony` | patching doc with patch gives a value equal to want |
 | | `doc.tony` `patch.tony` `error` | patching doc with patch is refused |
@@ -35,13 +37,14 @@ text go-tony's message contains, one per line; only go-tony is held to it.
 
 Two notions are used, and each case says which.
 
-**Equal value** (parse, patch, trim): equal [IR](../docs/ir.md), as its JSON form
-gives it -- type, tag, the fields of an object in order, values -- with presentation
-tags left out. The presentation tags are `!bracket`, `!literal`, `!hex`, `!oct`,
-`!bin` and `!exp`: they record how a value was written and not what it is.
+**Equal value** (parse, comments, patch, trim): equal [IR](../docs/ir.md), as its
+JSON form gives it -- type, tag, the fields of an object in order, values, and the
+comments it holds -- with presentation tags left out. The presentation tags are
+`!bracket`, `!literal`, `!hex`, `!oct`, `!bin` and `!exp`: they record how a value
+was written and not what it is.
 
-**Same data** (diff): equal values with the fields of an object compared as a set.
-Diff is order-blind, and Patch imposes the order.
+**Same data** (diff): equal values with comments left out and the fields of an
+object compared as a set. Diff is order-blind, and Patch imposes the order.
 
 ## What only go-tony is held to
 
@@ -50,7 +53,7 @@ of the contract:
 
 - a value reads as `ir.json` with its presentation tags too, and encodes exactly as
   `encoded.tony`, or as a patch case's `want.tony`, is written (go-tony's normalized
-  form);
+  form); writing what that reads back as gives the same text again;
 - a refusal's message says what its `error` part says;
 - Diff produces `diff.tony` exactly, and reversing it twice with libdiff gives it
   back. Another implementation's diff may differ from `diff.tony`, as long as it
