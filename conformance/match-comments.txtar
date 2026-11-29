@@ -1,0 +1,112 @@
+Matches of documents and patterns read with comments kept. A match is blind to
+comments, except where a pattern asks about them with !comment
+(docs/matchpatch.md).
+
+000-005  comments on the document, the pattern or both change no answer.
+006-010  !comment as a pattern: a position it names is compared, one it does not
+         name is not asked about.
+-- 000/about --
+TestMatchIsCommentBlindByDefault: a head comment on the document
+-- 000/doc.tony --
+# lead
+name: svc
+-- 000/match.tony --
+{name: svc}
+-- 000/want --
+true
+-- 001/about --
+TestMatchIsCommentBlindByDefault: a line comment
+-- 001/doc.tony --
+name: svc # latch
+-- 001/match.tony --
+{name: svc}
+-- 001/want --
+true
+-- 002/about --
+TestMatchIsCommentBlindByDefault: a head comment inside
+-- 002/doc.tony --
+a:
+ # about
+  b: 1
+-- 002/match.tony --
+{a: {b: 1}}
+-- 002/want --
+true
+-- 003/about --
+TestMatchIsCommentBlindByDefault: comments on the pattern instead
+-- 003/doc.tony --
+name: svc
+-- 003/match.tony --
+# lead
+{name: svc} # latch
+-- 003/want --
+true
+-- 004/about --
+TestMatchIsCommentBlindByDefault: comments on both
+-- 004/doc.tony --
+# a
+name: svc # b
+-- 004/match.tony --
+# c
+{name: svc} # d
+-- 004/want --
+true
+-- 005/about --
+TestMatchIsCommentBlindByDefault: a real mismatch still fails
+-- 005/doc.tony --
+# lead
+name: svc
+-- 005/match.tony --
+{name: other}
+-- 005/want --
+false
+-- 006/about --
+TestCommentValueMatch: both agree
+-- 006/doc.tony --
+a:
+  # note
+  b: 1
+-- 006/match.tony --
+{a: !comment {head: ["# note"], value: {b: 1}}}
+-- 006/want --
+true
+-- 007/about --
+TestCommentValueMatch: the comment agrees and the value does not
+-- 007/doc.tony --
+a:
+  # note
+  b: 2
+-- 007/match.tony --
+{a: !comment {head: ["# note"], value: {b: 1}}}
+-- 007/want --
+false
+-- 008/about --
+TestCommentValueMatch: the value agrees and the comment does not
+-- 008/doc.tony --
+a:
+  # other
+  b: 1
+-- 008/match.tony --
+{a: !comment {head: ["# note"], value: {b: 1}}}
+-- 008/want --
+false
+-- 009/about --
+TestCommentValueMatch: !pass at a position asks nothing of it
+-- 009/doc.tony --
+a:
+  # anything
+  b: 1
+-- 009/match.tony --
+{a: !comment {head: !pass null, value: {b: 1}}}
+-- 009/want --
+true
+-- 010/about --
+TestCommentValueMatch: no value named asks nothing of the value
+-- 010/doc.tony --
+a:
+  # note
+  b: 99
+-- 010/match.tony --
+{a: !comment {head: ["# note"]}}
+-- 010/want --
+true

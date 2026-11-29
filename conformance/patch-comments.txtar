@@ -1,0 +1,332 @@
+Patches read with comments kept. With comments kept in patching, doc patched
+with patch is want.tony, comments included. Without, the result carries no
+comment, neither the patch's nor the document's, and is want.tony's data
+(docs/diffpatch.md, Comments). A patch's comment is the more recent statement
+about its value; the document's stands where the patch says nothing.
+
+000-012  the option, what it keeps and drops, and that it leaves the data alone.
+013-016  a line comment on an object-valued key, under !raw, !insert.raw and
+         !insert as well (040x4f26h12kr5acm5n0).
+017-027  !comment states a node's comments, and with value: its value too
+         (xqpvk3ehh12ks89mj5n0; docs/matchpatch.md).
+
+A gap part names an open go-tony issue against the case: go-tony's encoding of
+the result is not checked while it is open.
+-- 000/about --
+TestPatchComments
+-- 000/doc.tony --
+null
+-- 000/patch.tony --
+# lead
+name: svc # latch
+-- 000/want.tony --
+# lead
+name: svc # latch
+-- 001/about --
+TestPatchCommentsPrefersThePatch: the patch's comment wins
+-- 001/doc.tony --
+# old
+name: was
+-- 001/patch.tony --
+# new
+name: now
+-- 001/want.tony --
+# new
+name: now
+-- 002/about --
+TestPatchCommentsPrefersThePatch: the document's stands
+-- 002/doc.tony --
+# old
+name: was
+-- 002/patch.tony --
+name: now
+-- 002/want.tony --
+# old
+name: now
+-- 003/about --
+TestPatchCommentsLeaveTheDataAlone: a field added
+-- 003/doc.tony --
+a: 1
+-- 003/patch.tony --
+# c
+b: 2
+-- 003/want.tony --
+# c
+a: 1
+b: 2
+-- 004/about --
+TestPatchCommentsLeaveTheDataAlone: a field replaced
+-- 004/doc.tony --
+a: 1
+-- 004/patch.tony --
+# c
+a: 2 # l
+-- 004/want.tony --
+# c
+a: 2 # l
+-- 005/about --
+TestPatchCommentsLeaveTheDataAlone: a merge key
+-- 005/doc.tony --
+a: 1
+<<: m
+z: 2
+-- 005/patch.tony --
+# c
+z: 3
+-- 005/want.tony --
+# c
+a: 1
+<<: m
+z: 3
+-- 006/about --
+TestPatchCommentsLeaveTheDataAlone: nested
+-- 006/doc.tony --
+a:
+  b: 1
+-- 006/patch.tony --
+a:
+  # c
+  b: 2
+-- 006/want.tony --
+a:
+  # c
+  b: 2
+-- 007/about --
+TestPatchWithoutCommentsDropsBoth
+-- 007/doc.tony --
+null
+-- 007/patch.tony --
+# head
+name: svc
+-- 007/want.tony --
+# head
+name: svc
+-- 008/about --
+TestPatchWithoutCommentsDropsBoth
+-- 008/doc.tony --
+null
+-- 008/patch.tony --
+name: svc # latch
+-- 008/want.tony --
+name: svc # latch
+-- 009/about --
+TestPatchWithoutCommentsDropsBoth
+-- 009/doc.tony --
+null
+-- 009/patch.tony --
+# head
+name: svc # latch
+-- 009/want.tony --
+# head
+name: svc # latch
+-- 010/about --
+TestPatchWithoutCommentsDropsBoth
+-- 010/doc.tony --
+null
+-- 010/patch.tony --
+a:
+  # about
+  b: 1 # latch
+-- 010/want.tony --
+a:
+  # about
+  b: 1 # latch
+-- 011/about --
+TestMergedContainerTakesTheNewerLineComment: no note
+-- 011/doc.tony --
+labels: # old note
+  a: 1
+-- 011/patch.tony --
+labels:
+  b: 2
+-- 011/want.tony --
+labels: # old note
+  a: 1
+  b: 2
+-- 012/about --
+TestMergedContainerTakesTheNewerLineComment: a note
+-- 012/doc.tony --
+labels: # old note
+  a: 1
+-- 012/patch.tony --
+labels: # new note
+  b: 2
+-- 012/want.tony --
+labels: # new note
+  a: 1
+  b: 2
+-- 013/about --
+TestPatchKeepsTheLineCommentOnAnObjectKey
+-- 013/doc.tony --
+null
+-- 013/patch.tony --
+# about this pr
+stage: open # still open
+labels: # what it is tagged with
+  urgent: true # by whom
+-- 013/want.tony --
+# about this pr
+labels: # what it is tagged with
+  urgent: true # by whom
+stage: open # still open
+-- 014/about --
+TestPatchKeepsTheLineCommentOnAnObjectKey !raw
+-- 014/doc.tony --
+null
+-- 014/patch.tony --
+# about this pr
+!raw
+stage: open # still open
+labels: # what it is tagged with
+  urgent: true # by whom
+-- 014/want.tony --
+# about this pr
+labels: # what it is tagged with
+  urgent: true # by whom
+stage: open # still open
+-- 015/about --
+TestPatchKeepsTheLineCommentOnAnObjectKey !insert.raw
+-- 015/doc.tony --
+null
+-- 015/patch.tony --
+# about this pr
+!insert.raw
+stage: open # still open
+labels: # what it is tagged with
+  urgent: true # by whom
+-- 015/want.tony --
+# about this pr
+labels: # what it is tagged with
+  urgent: true # by whom
+stage: open # still open
+-- 016/about --
+TestPatchKeepsTheLineCommentOnAnObjectKey !insert
+-- 016/doc.tony --
+null
+-- 016/patch.tony --
+# about this pr
+!insert
+stage: open # still open
+labels: # what it is tagged with
+  urgent: true # by whom
+-- 016/want.tony --
+# about this pr
+labels: # what it is tagged with
+  urgent: true # by whom
+stage: open # still open
+-- 017/about --
+TestCommentValue: a comment and a deletion at one node
+-- 017/doc.tony --
+a:
+  b: 1
+  c: 2
+-- 017/patch.tony --
+{a: !comment {head: ["# new"], value: {b: !delete null}}}
+-- 017/want.tony --
+a:
+  # new
+  c: 2
+-- 018/about --
+TestCommentValue: a comment and a change at one node
+-- 018/doc.tony --
+a:
+  b: 1
+-- 018/patch.tony --
+{a: !comment {head: ["# new"], value: {b: 9}}}
+-- 018/want.tony --
+a:
+  # new
+  b: 9
+-- 019/about --
+TestCommentValue: a line comment and a value
+-- 019/doc.tony --
+a: 1
+-- 019/patch.tony --
+{a: !comment {line: [" # why"], value: 9}}
+-- 019/want.tony --
+a: 9 # why
+-- 020/about --
+TestCommentValue: no value named leaves the value alone
+-- 020/doc.tony --
+a:
+  b: 1
+-- 020/patch.tony --
+{a: !comment {head: ["# new"]}}
+-- 020/want.tony --
+a:
+  # new
+  b: 1
+-- 021/about --
+TestCommentValue: a null value says the value is null
+-- 021/doc.tony --
+a:
+  b: 1
+-- 021/patch.tony --
+{a: !comment {head: ["# new"], value: null}}
+-- 021/want.tony --
+a:
+  # new
+  null
+-- 021/gap --
+9ttq0nqnh12krfk11dng: go-tony writes this result as "# new\na: null", which reads back with the comment on the document
+-- 022/about --
+TestCommentValue: !pass leaves the head comment alone
+-- 022/doc.tony --
+a:
+  # old
+  b: 1
+-- 022/patch.tony --
+{a: !comment {head: !pass null}}
+-- 022/want.tony --
+a:
+  # old
+  b: 1
+-- 023/about --
+TestCommentValue: !pass leaves the line comment alone
+-- 023/doc.tony --
+a: 1 # latch
+-- 023/patch.tony --
+{a: !comment {line: !pass null}}
+-- 023/want.tony --
+a: 1 # latch
+-- 024/about --
+TestCommentValue: !pass leaves the value alone
+-- 024/doc.tony --
+a:
+  b: 1
+-- 024/patch.tony --
+{a: !comment {head: ["# new"], value: !pass null}}
+-- 024/want.tony --
+a:
+  # new
+  b: 1
+-- 025/about --
+TestCommentValue: null at a position removes the comment
+-- 025/doc.tony --
+a:
+  # old
+  b: 1
+-- 025/patch.tony --
+{a: !comment {head: null}}
+-- 025/want.tony --
+a:
+  b: 1
+-- 026/about --
+TestCommentValue: and so does an empty list
+-- 026/doc.tony --
+a:
+  # old
+  b: 1
+-- 026/patch.tony --
+{a: !comment {head: []}}
+-- 026/want.tony --
+a:
+  b: 1
+-- 027/about --
+TestCommentValue: an unknown field is still refused
+-- 027/doc.tony --
+a: 1
+-- 027/patch.tony --
+{a: !comment {head: ["# new"], values: 9}}
+-- 027/error --
+operand names "head", "line" or "value", got "values"

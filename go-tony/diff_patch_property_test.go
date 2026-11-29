@@ -457,3 +457,13 @@ func TestDiffSelfIsEmptyProperty(t *testing.T) {
 		}
 	}
 }
+
+// rendered writes n with its comments.
+func rendered(t *testing.T, n *ir.Node) string {
+	t.Helper()
+	var b strings.Builder
+	if err := encode.Encode(n, &b, encode.EncodeComments(true)); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}

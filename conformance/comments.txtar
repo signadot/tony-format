@@ -1,0 +1,3742 @@
+Inputs read with their comments kept: in.tony reads as the IR in ir.json,
+comments included, and encoded.tony is go-tony's normalized form of it, written
+with comments. A case's about part names the go-tony test it came from.
+
+A comment above a value is a comment node wrapping it; one after a value on its
+line is the value's comment field; one after the document is appended to the
+root's comment lines, after an empty line standing for a line comment it lacks
+(docs/ir.md). A key carries none. Above an object's first key a comment is the
+object's; the first value's own is written after its key, above the value. Above
+any later key it is that key's value's. Likewise above an array's first '- ' is
+the array's, and after a '- ' is the element's (haw04psch12ksnn2j1n0).
+
+000-023  head, line and trailing comments on scalars, objects and arrays, and
+         the IR shapes docs/ir.md gives them.
+018-020  a comment after a field's colon is the line comment of its value, not a
+         head comment on it.
+024-028  comments above a key and above the first line of its block: never one
+         comment node nested in another (3cdjz00jh12krns4g1n0,
+         gafnhmrsha9xrwqhw5n0). As recorded, 024 puts them on two values, the
+         document and spec's; docs/ir.md says one node holding both lines, on the
+         document. Which is right is open (kwzt2s8hh12kssj41dng).
+029-032  a line comment after a colon, then head comments in the block
+         (3cdjz00jh12krns4g1n0).
+033-041  a comment above a list element (8rr738ffh12kr3t8g5n0, haw04psch12ksnn2j1n0).
+042-046  a comment after a closing bracket is the line comment of what it closes
+         (4ynqp7wqh12krg32msn0 item 18).
+047-053  a line comment after a collection value; `a: {} # c` used to hang.
+054-062  comments round trip where they are written: `a: # c` over a block, and
+         `# c` above a field whose value is a scalar.
+063-069  a comment above a key whose value is tagged (jjthyd92h12ks8c1g5n0).
+070-078  element comments: above the first '- ' is the array's
+         (haw04psch12ksnn2j1n0).
+079-085  a comment on a block literal's opening line is the literal's line
+         comment, not a head comment on its content.
+086      a merge key's string under a head comment and with a line comment is
+         still a string (hgmxeqa1h12krafc1dng).
+-- 000/about --
+TestCommentAlignment: head comment on scalar
+-- 000/in.tony --
+# head comment
+null
+-- 000/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Null"
+    }
+  ],
+  "lines": [
+    "# head comment"
+  ]
+}
+-- 000/encoded.tony --
+# head comment
+null
+-- 001/about --
+TestCommentAlignment: line comment on scalar
+-- 001/in.tony --
+null # line comment
+-- 001/ir.json --
+{
+  "type": "Null",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      " # line comment"
+    ]
+  }
+}
+-- 001/encoded.tony --
+null # line comment
+-- 002/about --
+TestCommentAlignment: trailing comment after value
+-- 002/in.tony --
+null
+# trailing comment
+-- 002/ir.json --
+{
+  "type": "Null",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      "",
+      "# trailing comment"
+    ]
+  }
+}
+-- 002/encoded.tony --
+null
+# trailing comment
+-- 003/about --
+TestCommentAlignment: line comment followed by trailing comment
+-- 003/in.tony --
+null # line
+# trailing
+-- 003/ir.json --
+{
+  "type": "Null",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      " # line",
+      "# trailing"
+    ]
+  }
+}
+-- 003/encoded.tony --
+null # line
+# trailing
+-- 004/about --
+TestCommentAlignment: head comment on object
+-- 004/in.tony --
+# object comment
+foo: bar
+-- 004/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "foo"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "bar"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# object comment"
+  ]
+}
+-- 004/encoded.tony --
+# object comment
+foo: bar
+-- 005/about --
+TestCommentAlignment: line comment on object value
+-- 005/in.tony --
+foo: bar # comment on value
+-- 005/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "foo"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # comment on value"
+        ]
+      },
+      "string": "bar"
+    }
+  ]
+}
+-- 005/encoded.tony --
+foo: bar # comment on value
+-- 006/about --
+TestCommentAlignment: head comment on array element
+-- 006/in.tony --
+- a
+# comment on b
+- b
+- c
+-- 006/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "lines": [
+        "# comment on b"
+      ]
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ]
+}
+-- 006/encoded.tony --
+- a
+- # comment on b
+  b
+- c
+-- 007/about --
+TestCommentAlignment: line comment on array element
+-- 007/in.tony --
+- a # comment on a
+- b
+- c
+-- 007/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # comment on a"
+        ]
+      },
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ]
+}
+-- 007/encoded.tony --
+- a # comment on a
+- b
+- c
+-- 008/about --
+TestCommentAlignment: multiple head comment lines
+-- 008/in.tony --
+# line 1
+# line 2
+null
+-- 008/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Null"
+    }
+  ],
+  "lines": [
+    "# line 1",
+    "# line 2"
+  ]
+}
+-- 008/encoded.tony --
+# line 1
+# line 2
+null
+-- 009/about --
+TestCommentAlignment: whitespace preservation in line comment
+-- 009/in.tony --
+null     # aligned comment
+-- 009/ir.json --
+{
+  "type": "Null",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      "     # aligned comment"
+    ]
+  }
+}
+-- 009/encoded.tony --
+null     # aligned comment
+-- 010/about --
+TestCommentAlignment: nested object with comments
+-- 010/in.tony --
+# outer comment
+outer:
+  # inner comment
+  inner: value # line comment
+-- 010/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "outer"
+        }
+      ],
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "inner"
+                }
+              ],
+              "values": [
+                {
+                  "type": "String",
+                  "comment": {
+                    "type": "Comment",
+                    "lines": [
+                      " # line comment"
+                    ]
+                  },
+                  "string": "value"
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# inner comment"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# outer comment"
+  ]
+}
+-- 010/encoded.tony --
+# outer comment
+outer:
+  # inner comment
+  inner: value # line comment
+-- 011/about --
+TestCommentAlignment: empty line comment placeholder
+-- 011/in.tony --
+null
+# trailing 1
+# trailing 2
+-- 011/ir.json --
+{
+  "type": "Null",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      "",
+      "# trailing 1",
+      "# trailing 2"
+    ]
+  }
+}
+-- 011/encoded.tony --
+null
+# trailing 1
+# trailing 2
+-- 012/about --
+TestCommentAlignmentRoundTrip: both head and line
+-- 012/in.tony --
+# head
+null # line
+-- 012/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Null",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # line"
+        ]
+      }
+    }
+  ],
+  "lines": [
+    "# head"
+  ]
+}
+-- 012/encoded.tony --
+# head
+null # line
+-- 013/about --
+TestCommentAlignmentRoundTrip: trailing comment
+-- 013/in.tony --
+null
+# trailing
+-- 013/ir.json --
+{
+  "type": "Null",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      "",
+      "# trailing"
+    ]
+  }
+}
+-- 013/encoded.tony --
+null
+# trailing
+-- 014/about --
+TestCommentAlignmentRoundTrip: object with comments
+-- 014/in.tony --
+# header
+foo: bar # inline
+# trailing
+-- 014/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "foo"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # inline"
+            ]
+          },
+          "string": "bar"
+        }
+      ],
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "",
+          "# trailing"
+        ]
+      }
+    }
+  ],
+  "lines": [
+    "# header"
+  ]
+}
+-- 014/encoded.tony --
+# header
+foo: bar # inline
+# trailing
+-- 015/about --
+TestCommentAlignmentRoundTrip: array with comments
+-- 015/in.tony --
+# header
+- a # comment a
+# comment b
+- b
+- c
+-- 015/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # comment a"
+            ]
+          },
+          "string": "a"
+        },
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ],
+          "lines": [
+            "# comment b"
+          ]
+        },
+        {
+          "type": "String",
+          "string": "c"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# header"
+  ]
+}
+-- 015/encoded.tony --
+# header
+- a # comment a
+- # comment b
+  b
+- c
+-- 016/about --
+TestCommentAlignmentRoundTrip: multiline comment
+-- 016/in.tony --
+# line 1
+# line 2
+# line 3
+null
+-- 016/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Null"
+    }
+  ],
+  "lines": [
+    "# line 1",
+    "# line 2",
+    "# line 3"
+  ]
+}
+-- 016/encoded.tony --
+# line 1
+# line 2
+# line 3
+null
+-- 017/about --
+TestCommentAlignmentVertical
+-- 017/in.tony --
+foo: 1    # comment 1
+bar: 2    # comment 2
+baz: 333  # comment 3
+-- 017/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "foo"
+    },
+    {
+      "type": "String",
+      "string": "bar"
+    },
+    {
+      "type": "String",
+      "string": "baz"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "    # comment 1"
+        ]
+      },
+      "int": 1
+    },
+    {
+      "type": "Number",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "    # comment 2"
+        ]
+      },
+      "int": 2
+    },
+    {
+      "type": "Number",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "  # comment 3"
+        ]
+      },
+      "int": 333
+    }
+  ]
+}
+-- 017/encoded.tony --
+foo: 1    # comment 1
+bar: 2    # comment 2
+baz: 333  # comment 3
+-- 018/about --
+TestCommentAssociationBugs: line comment on container field should not become head comment on value
+-- 018/in.tony --
+controlPlane:  # hello
+  artifactsAPI: http://example.com
+-- 018/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "controlPlane"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "artifactsAPI"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "http://example.com"
+        }
+      ],
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "  # hello"
+        ]
+      }
+    }
+  ]
+}
+-- 018/encoded.tony --
+controlPlane:  # hello
+  artifactsAPI: http://example.com
+-- 019/about --
+TestCommentAssociationBugs: head comment before field should associate with field not inner value
+-- 019/in.tony --
+# replicas
+replicas:
+  controllerManager: 2
+-- 019/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "replicas"
+        }
+      ],
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "controllerManager"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# replicas"
+  ]
+}
+-- 019/encoded.tony --
+# replicas
+replicas:
+  controllerManager: 2
+-- 020/about --
+TestCommentAssociationBugs: combined line and head comments on nested structure
+-- 020/in.tony --
+controlPlane:  # hello
+  artifactsAPI: http://example.com
+# replicas
+replicas:
+  controllerManager: 2
+-- 020/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "controlPlane"
+    },
+    {
+      "type": "String",
+      "string": "replicas"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "artifactsAPI"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "http://example.com"
+        }
+      ],
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "  # hello"
+        ]
+      }
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "controllerManager"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 2
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# replicas"
+      ]
+    }
+  ]
+}
+-- 020/encoded.tony --
+controlPlane:  # hello
+  artifactsAPI: http://example.com
+replicas:
+  # replicas
+  controllerManager: 2
+-- 021/about --
+TestCommentIRStructure: head comment structure
+-- 021/in.tony --
+# head
+value
+-- 021/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "String",
+      "string": "value"
+    }
+  ],
+  "lines": [
+    "# head"
+  ]
+}
+-- 021/encoded.tony --
+# head
+value
+-- 022/about --
+TestCommentIRStructure: line comment structure
+-- 022/in.tony --
+value # line
+-- 022/ir.json --
+{
+  "type": "String",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      " # line"
+    ]
+  },
+  "string": "value"
+}
+-- 022/encoded.tony --
+value # line
+-- 023/about --
+TestCommentIRStructure: trailing comment appended to line comment
+-- 023/in.tony --
+value
+# trailing
+-- 023/ir.json --
+{
+  "type": "String",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      "",
+      "# trailing"
+    ]
+  },
+  "string": "value"
+}
+-- 023/encoded.tony --
+value
+# trailing
+-- 024/about --
+TestHeadCommentsDoNotNest: above the key and above the block
+-- 024/in.tony --
+# above the spec
+spec:
+  # above replicas
+  replicas: 3
+-- 024/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "spec"
+        }
+      ],
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "replicas"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 3
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# above replicas"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# above the spec"
+  ]
+}
+-- 024/encoded.tony --
+# above the spec
+spec:
+  # above replicas
+  replicas: 3
+-- 025/about --
+TestHeadCommentsDoNotNest: three places at once
+-- 025/in.tony --
+# one
+spec:
+  # two
+  # three
+  replicas: 3
+-- 025/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "spec"
+        }
+      ],
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "replicas"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 3
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# two",
+            "# three"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# one"
+  ]
+}
+-- 025/encoded.tony --
+# one
+spec:
+  # two
+  # three
+  replicas: 3
+-- 026/about --
+TestHeadCommentsDoNotNest: above a list
+-- 026/in.tony --
+# above the key
+items:
+  # above the first
+- a
+-- 026/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "items"
+        }
+      ],
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Array",
+              "values": [
+                {
+                  "type": "String",
+                  "string": "a"
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# above the first"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# above the key"
+  ]
+}
+-- 026/encoded.tony --
+# above the key
+items:
+# above the first
+- a
+-- 027/about --
+TestHeadCommentsDoNotNest: a brace object
+-- 027/in.tony --
+# above the key
+spec: {
+  # inside
+  a: 1}
+-- 027/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "spec"
+        }
+      ],
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ],
+          "values": [
+            {
+              "type": "Comment",
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 1
+                }
+              ],
+              "lines": [
+                "# inside"
+              ]
+            }
+          ],
+          "tag": "!bracket"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# above the key"
+  ]
+}
+-- 027/encoded.tony --
+# above the key
+spec: {
+  a:
+    # inside
+    1
+}
+-- 028/about --
+TestHeadCommentsDoNotNest: above a key after a deep outdent
+-- 028/in.tony --
+a:
+  b:
+    c:
+      d: 1
+    e: 2
+# above f
+f:
+  g:
+    h: 3
+  i: 4
+-- 028/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "f"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "c"
+            },
+            {
+              "type": "String",
+              "string": "e"
+            }
+          ],
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "d"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 1
+                }
+              ]
+            },
+            {
+              "type": "Number",
+              "int": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "g"
+            },
+            {
+              "type": "String",
+              "string": "i"
+            }
+          ],
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "h"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 3
+                }
+              ]
+            },
+            {
+              "type": "Number",
+              "int": 4
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# above f"
+      ]
+    }
+  ]
+}
+-- 028/encoded.tony --
+a:
+  b:
+    c:
+      d: 1
+    e: 2
+f:
+  # above f
+  g:
+    h: 3
+  i: 4
+-- 029/about --
+TestLatchDoesNotSwallowHeadComments: a latch then a head comment
+-- 029/in.tony --
+spec: # latch
+  # about
+  replicas: 3
+-- 029/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "spec"
+    }
+  ],
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "replicas"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 3
+            }
+          ],
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # latch"
+            ]
+          }
+        }
+      ],
+      "lines": [
+        "# about"
+      ]
+    }
+  ]
+}
+-- 029/encoded.tony --
+spec: # latch
+  # about
+  replicas: 3
+-- 030/about --
+TestLatchDoesNotSwallowHeadComments: a latch then two
+-- 030/in.tony --
+spec: # latch
+  # one
+  # two
+  replicas: 3
+-- 030/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "spec"
+    }
+  ],
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "replicas"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 3
+            }
+          ],
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # latch"
+            ]
+          }
+        }
+      ],
+      "lines": [
+        "# one",
+        "# two"
+      ]
+    }
+  ]
+}
+-- 030/encoded.tony --
+spec: # latch
+  # one
+  # two
+  replicas: 3
+-- 031/about --
+TestLatchDoesNotSwallowHeadComments: a head comment, a latch, and another
+-- 031/in.tony --
+# before
+spec: # latch
+  # about
+  replicas: 3
+-- 031/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "spec"
+        }
+      ],
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "replicas"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 3
+                }
+              ],
+              "comment": {
+                "type": "Comment",
+                "lines": [
+                  " # latch"
+                ]
+              }
+            }
+          ],
+          "lines": [
+            "# about"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# before"
+  ]
+}
+-- 031/encoded.tony --
+# before
+spec: # latch
+  # about
+  replicas: 3
+-- 032/about --
+TestLatchDoesNotSwallowHeadComments: a latch on a list
+-- 032/in.tony --
+items: # latch
+  # about
+- a
+-- 032/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "items"
+    }
+  ],
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ],
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # latch"
+            ]
+          }
+        }
+      ],
+      "lines": [
+        "# about"
+      ]
+    }
+  ]
+}
+-- 032/encoded.tony --
+items: # latch
+# about
+- a
+-- 033/about --
+TestCommentAboveListElement: between two objects
+-- 033/in.tony --
+- name: a
+# about b
+- name: b
+-- 033/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "name"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ]
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# about b"
+      ]
+    }
+  ]
+}
+-- 033/encoded.tony --
+- name: a
+- # about b
+  name: b
+-- 034/about --
+TestCommentAboveListElement: before the first
+-- 034/in.tony --
+# about a
+- name: a
+- name: b
+-- 034/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ]
+        },
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# about a"
+  ]
+}
+-- 034/encoded.tony --
+# about a
+- name: a
+- name: b
+-- 035/about --
+TestCommentAboveListElement: two comments
+-- 035/in.tony --
+- name: a
+# one
+# two
+- name: b
+-- 035/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "name"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ]
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# one",
+        "# two"
+      ]
+    }
+  ]
+}
+-- 035/encoded.tony --
+- name: a
+- # one
+  # two
+  name: b
+-- 036/about --
+TestCommentAboveListElement: nested list
+-- 036/in.tony --
+outer:
+- name: a
+  inner:
+  - name: x
+  # about y
+  - name: y
+-- 036/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "outer"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            },
+            {
+              "type": "String",
+              "string": "inner"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            },
+            {
+              "type": "Array",
+              "values": [
+                {
+                  "type": "Object",
+                  "fields": [
+                    {
+                      "type": "String",
+                      "string": "name"
+                    }
+                  ],
+                  "values": [
+                    {
+                      "type": "String",
+                      "string": "x"
+                    }
+                  ]
+                },
+                {
+                  "type": "Comment",
+                  "values": [
+                    {
+                      "type": "Object",
+                      "fields": [
+                        {
+                          "type": "String",
+                          "string": "name"
+                        }
+                      ],
+                      "values": [
+                        {
+                          "type": "String",
+                          "string": "y"
+                        }
+                      ]
+                    }
+                  ],
+                  "lines": [
+                    "# about y"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+-- 036/encoded.tony --
+outer:
+- name: a
+  inner:
+  - name: x
+  - # about y
+    name: y
+-- 037/about --
+TestCommentAboveListElement: scalar elements
+-- 037/in.tony --
+- a
+# about b
+- b
+-- 037/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "lines": [
+        "# about b"
+      ]
+    }
+  ]
+}
+-- 037/encoded.tony --
+- a
+- # about b
+  b
+-- 038/about --
+TestListElementCommentRoundTrips
+-- 038/in.tony --
+- name: a
+  stage: open
+# about rule b
+- name: b
+  stage: open
+-- 038/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "name"
+        },
+        {
+          "type": "String",
+          "string": "stage"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "a"
+        },
+        {
+          "type": "String",
+          "string": "open"
+        }
+      ]
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            },
+            {
+              "type": "String",
+              "string": "stage"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "b"
+            },
+            {
+              "type": "String",
+              "string": "open"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# about rule b"
+      ]
+    }
+  ]
+}
+-- 038/encoded.tony --
+- name: a
+  stage: open
+- # about rule b
+  name: b
+  stage: open
+-- 039/about --
+TestListElementCommentRoundTrips
+-- 039/in.tony --
+# about the whole charter
+- name: a
+# about b
+- name: b
+-- 039/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ]
+        },
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "name"
+                }
+              ],
+              "values": [
+                {
+                  "type": "String",
+                  "string": "b"
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# about b"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# about the whole charter"
+  ]
+}
+-- 039/encoded.tony --
+# about the whole charter
+- name: a
+- # about b
+  name: b
+-- 040/about --
+TestListElementCommentRoundTrips
+-- 040/in.tony --
+rules:
+- name: a
+# about b
+- name: b
+-- 040/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "rules"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ]
+        },
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "name"
+                }
+              ],
+              "values": [
+                {
+                  "type": "String",
+                  "string": "b"
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# about b"
+          ]
+        }
+      ]
+    }
+  ]
+}
+-- 040/encoded.tony --
+rules:
+- name: a
+- # about b
+  name: b
+-- 041/about --
+TestListElementCommentRoundTrips
+-- 041/in.tony --
+- # about a
+  name: a
+- # about b
+  name: b
+-- 041/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# about a"
+      ]
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# about b"
+      ]
+    }
+  ]
+}
+-- 041/encoded.tony --
+- # about a
+  name: a
+- # about b
+  name: b
+-- 042/about --
+TestCommentOnAClosingBracketBelongsToWhatItCloses: list in a list
+-- 042/in.tony --
+[
+  [
+    1
+  ] # c
+]
+-- 042/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 042/encoded.tony --
+[
+  [
+    1
+  ] # c
+]
+-- 043/about --
+TestCommentOnAClosingBracketBelongsToWhatItCloses: object in a list
+-- 043/in.tony --
+[
+  {
+    a: 1
+  } # c
+]
+-- 043/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 043/encoded.tony --
+[
+  {
+    a: 1
+  } # c
+]
+-- 044/about --
+TestCommentOnAClosingBracketBelongsToWhatItCloses: list under a field
+-- 044/in.tony --
+a: [
+  [
+    1
+  ] # c
+]
+-- 044/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ],
+          "tag": "!bracket",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # c"
+            ]
+          }
+        }
+      ],
+      "tag": "!bracket"
+    }
+  ]
+}
+-- 044/encoded.tony --
+a: [
+  [
+    1
+  ] # c
+]
+-- 045/about --
+TestCommentOnAClosingBracketBelongsToWhatItCloses: object value
+-- 045/in.tony --
+{
+  a: [
+    1
+  ] # c
+}
+-- 045/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 045/encoded.tony --
+{
+  a: [
+    1
+  ] # c
+}
+-- 046/about --
+TestCommentOnAClosingBracketBelongsToWhatItCloses: one-line object
+-- 046/in.tony --
+[
+  {a: 1} # c
+]
+-- 046/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ],
+  "tag": "!bracket"
+}
+-- 046/encoded.tony --
+[
+  {
+    a: 1
+  } # c
+]
+-- 047/about --
+TestLineCommentAfterCollectionValue
+-- 047/in.tony --
+a: {} # c
+-- 047/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ]
+}
+-- 047/encoded.tony --
+a: {} # c
+-- 048/about --
+TestLineCommentAfterCollectionValue
+-- 048/in.tony --
+a: [] # c
+-- 048/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ]
+}
+-- 048/encoded.tony --
+a: [] # c
+-- 049/about --
+TestLineCommentAfterCollectionValue
+-- 049/in.tony --
+a: {b: 1} # c
+-- 049/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ]
+}
+-- 049/encoded.tony --
+a: {
+  b: 1
+} # c
+-- 050/about --
+TestLineCommentAfterCollectionValue
+-- 050/in.tony --
+a: [1] # c
+-- 050/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ]
+}
+-- 050/encoded.tony --
+a: [
+  1
+] # c
+-- 051/about --
+TestLineCommentAfterCollectionValue
+-- 051/in.tony --
+a:
+  b: {} # c
+  d: 2
+-- 051/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        },
+        {
+          "type": "String",
+          "string": "d"
+        }
+      ],
+      "values": [
+        {
+          "type": "Object",
+          "tag": "!bracket",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # c"
+            ]
+          }
+        },
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ]
+    }
+  ]
+}
+-- 051/encoded.tony --
+a:
+  b: {} # c
+  d: 2
+-- 052/about --
+TestLineCommentAfterCollectionValue
+-- 052/in.tony --
+- {} # c
+- 1
+-- 052/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Object",
+      "tag": "!bracket",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    },
+    {
+      "type": "Number",
+      "int": 1
+    }
+  ]
+}
+-- 052/encoded.tony --
+- {} # c
+- 1
+-- 053/about --
+TestLineCommentAfterCollectionValue
+-- 053/in.tony --
+a: !tag {} # c
+-- 053/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "tag": "!bracket.tag",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # c"
+        ]
+      }
+    }
+  ]
+}
+-- 053/encoded.tony --
+a: !tag {} # c
+-- 054/about --
+TestCommentRoundTrip
+-- 054/in.tony --
+# above
+b: 1
+-- 054/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# above"
+  ]
+}
+-- 054/encoded.tony --
+# above
+b: 1
+-- 055/about --
+TestCommentRoundTrip
+-- 055/in.tony --
+b: 1 # latch
+-- 055/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # latch"
+        ]
+      },
+      "int": 1
+    }
+  ]
+}
+-- 055/encoded.tony --
+b: 1 # latch
+-- 056/about --
+TestCommentRoundTrip
+-- 056/in.tony --
+a:
+  # above b
+  b: 1
+-- 056/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# above b"
+      ]
+    }
+  ]
+}
+-- 056/encoded.tony --
+a:
+  # above b
+  b: 1
+-- 057/about --
+TestCommentRoundTrip
+-- 057/in.tony --
+a: # latch on a
+  b: 1
+-- 057/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # latch on a"
+        ]
+      }
+    }
+  ]
+}
+-- 057/encoded.tony --
+a: # latch on a
+  b: 1
+-- 058/about --
+TestCommentRoundTrip
+-- 058/in.tony --
+a: # latch
+- x
+-- 058/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "string": "x"
+        }
+      ],
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # latch"
+        ]
+      }
+    }
+  ]
+}
+-- 058/encoded.tony --
+a: # latch
+- x
+-- 059/about --
+TestCommentRoundTrip
+-- 059/in.tony --
+a:
+  b: 1 # latch on b
+-- 059/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # latch on b"
+            ]
+          },
+          "int": 1
+        }
+      ]
+    }
+  ]
+}
+-- 059/encoded.tony --
+a:
+  b: 1 # latch on b
+-- 060/about --
+TestCommentRoundTrip
+-- 060/in.tony --
+a:
+- x
+- y # latch on y
+-- 060/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "String",
+          "string": "x"
+        },
+        {
+          "type": "String",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # latch on y"
+            ]
+          },
+          "string": "y"
+        }
+      ]
+    }
+  ]
+}
+-- 060/encoded.tony --
+a:
+- x
+- y # latch on y
+-- 061/about --
+TestCommentRoundTrip
+-- 061/in.tony --
+a:
+  # above b
+  b: 1
+  # above c
+  c: 2
+-- 061/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "b"
+            },
+            {
+              "type": "String",
+              "string": "c"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            },
+            {
+              "type": "Comment",
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 2
+                }
+              ],
+              "lines": [
+                "# above c"
+              ]
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# above b"
+      ]
+    }
+  ]
+}
+-- 061/encoded.tony --
+a:
+  # above b
+  b: 1
+  # above c
+  c: 2
+-- 062/about --
+TestCommentRoundTrip
+-- 062/in.tony --
+# doc
+a:
+  # about b
+  b: 1
+  c:
+  # about first
+  - x
+  - y # latch
+z: 2
+-- 062/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "a"
+        },
+        {
+          "type": "String",
+          "string": "z"
+        }
+      ],
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "b"
+                },
+                {
+                  "type": "String",
+                  "string": "c"
+                }
+              ],
+              "values": [
+                {
+                  "type": "Number",
+                  "int": 1
+                },
+                {
+                  "type": "Comment",
+                  "values": [
+                    {
+                      "type": "Array",
+                      "values": [
+                        {
+                          "type": "String",
+                          "string": "x"
+                        },
+                        {
+                          "type": "String",
+                          "comment": {
+                            "type": "Comment",
+                            "lines": [
+                              " # latch"
+                            ]
+                          },
+                          "string": "y"
+                        }
+                      ]
+                    }
+                  ],
+                  "lines": [
+                    "# about first"
+                  ]
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# about b"
+          ]
+        },
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# doc"
+  ]
+}
+-- 062/encoded.tony --
+# doc
+a:
+  # about b
+  b: 1
+  c:
+  # about first
+  - x
+  - y # latch
+z: 2
+-- 063/about --
+TestCommentRoundTripTaggedValue
+-- 063/in.tony --
+a: 1
+# note
+b: !and [x, y]
+-- 063/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "x"
+            },
+            {
+              "type": "String",
+              "string": "y"
+            }
+          ],
+          "tag": "!bracket.and"
+        }
+      ],
+      "lines": [
+        "# note"
+      ]
+    }
+  ]
+}
+-- 063/encoded.tony --
+a: 1
+# note
+b: !and
+[
+  x
+  y
+]
+-- 064/about --
+TestCommentRoundTripTaggedValue
+-- 064/in.tony --
+a: 1
+# note
+b: !and
+- x
+- y
+-- 064/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "x"
+            },
+            {
+              "type": "String",
+              "string": "y"
+            }
+          ],
+          "tag": "!and"
+        }
+      ],
+      "lines": [
+        "# note"
+      ]
+    }
+  ]
+}
+-- 064/encoded.tony --
+a: 1
+# note
+b: !and
+- x
+- y
+-- 065/about --
+TestCommentRoundTripTaggedValue
+-- 065/in.tony --
+a: 1
+# note
+b: !obj
+  k: v
+-- 065/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "k"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "v"
+            }
+          ],
+          "tag": "!obj"
+        }
+      ],
+      "lines": [
+        "# note"
+      ]
+    }
+  ]
+}
+-- 065/encoded.tony --
+a: 1
+# note
+b: !obj
+  k: v
+-- 066/about --
+TestCommentRoundTripTaggedValue
+-- 066/in.tony --
+# note
+b: !glob "x*"
+-- 066/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "tag": "!glob",
+          "string": "x*"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# note"
+  ]
+}
+-- 066/encoded.tony --
+# note
+b: !glob x*
+-- 067/about --
+TestCommentRoundTripTaggedValue
+-- 067/in.tony --
+outer:
+  # note
+  b: !and
+  - x
+-- 067/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "outer"
+    }
+  ],
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "b"
+            }
+          ],
+          "values": [
+            {
+              "type": "Array",
+              "values": [
+                {
+                  "type": "String",
+                  "string": "x"
+                }
+              ],
+              "tag": "!and"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# note"
+      ]
+    }
+  ]
+}
+-- 067/encoded.tony --
+outer:
+  # note
+  b: !and
+  - x
+-- 068/about --
+TestCommentRoundTripTaggedValue
+-- 068/in.tony --
+# one
+# two
+b: !and
+- x
+-- 068/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "x"
+            }
+          ],
+          "tag": "!and"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# one",
+    "# two"
+  ]
+}
+-- 068/encoded.tony --
+# one
+# two
+b: !and
+- x
+-- 069/about --
+TestCommentRoundTripTaggedValue
+-- 069/in.tony --
+a: 1
+# note
+b: !and
+- x
+c: 2
+-- 069/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "String",
+      "string": "b"
+    },
+    {
+      "type": "String",
+      "string": "c"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "String",
+              "string": "x"
+            }
+          ],
+          "tag": "!and"
+        }
+      ],
+      "lines": [
+        "# note"
+      ]
+    },
+    {
+      "type": "Number",
+      "int": 2
+    }
+  ]
+}
+-- 069/encoded.tony --
+a: 1
+# note
+b: !and
+- x
+c: 2
+-- 070/about --
+TestElementHeadComment: the first element's comment stays on the element
+-- 070/in.tony --
+- # c
+  5
+-- 070/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Number",
+          "int": 5
+        }
+      ],
+      "lines": [
+        "# c"
+      ]
+    }
+  ]
+}
+-- 070/encoded.tony --
+- # c
+  5
+-- 071/about --
+TestElementHeadComment: a later element's moves after its marker too
+-- 071/in.tony --
+- 1
+# c
+- 2
+-- 071/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ],
+      "lines": [
+        "# c"
+      ]
+    }
+  ]
+}
+-- 071/encoded.tony --
+- 1
+- # c
+  2
+-- 072/about --
+TestElementHeadComment: the array's own comment and the first element's are kept apart
+-- 072/in.tony --
+# about the array
+- # about the element
+  1
+-- 072/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ],
+          "lines": [
+            "# about the element"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# about the array"
+  ]
+}
+-- 072/encoded.tony --
+# about the array
+- # about the element
+  1
+-- 073/about --
+TestElementHeadComment: an object element
+-- 073/in.tony --
+- # c
+  x: 1
+  y: 2
+-- 073/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "x"
+            },
+            {
+              "type": "String",
+              "string": "y"
+            }
+          ],
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            },
+            {
+              "type": "Number",
+              "int": 2
+            }
+          ]
+        }
+      ],
+      "lines": [
+        "# c"
+      ]
+    }
+  ]
+}
+-- 073/encoded.tony --
+- # c
+  x: 1
+  y: 2
+-- 074/about --
+TestElementHeadComment: a block literal element, whose indent follows the '|' down
+-- 074/in.tony --
+- # c
+  | # why
+    ape
+    ape
+-- 074/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "String",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # why"
+            ]
+          },
+          "string": "ape\nape\n"
+        }
+      ],
+      "lines": [
+        "# c"
+      ]
+    }
+  ]
+}
+-- 074/encoded.tony --
+- # c
+  | # why
+    ape
+    ape
+-- 075/about --
+TestElementHeadComment: under a field
+-- 075/in.tony --
+a:
+- # c
+  1
+-- 075/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ],
+          "lines": [
+            "# c"
+          ]
+        }
+      ]
+    }
+  ]
+}
+-- 075/encoded.tony --
+a:
+- # c
+  1
+-- 076/about --
+TestElementHeadComment: an array's comment and an element's, told apart by position
+-- 076/in.tony --
+# about rule a
+- name: a
+# about rule b
+- name: b
+-- 076/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Object",
+          "fields": [
+            {
+              "type": "String",
+              "string": "name"
+            }
+          ],
+          "values": [
+            {
+              "type": "String",
+              "string": "a"
+            }
+          ]
+        },
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Object",
+              "fields": [
+                {
+                  "type": "String",
+                  "string": "name"
+                }
+              ],
+              "values": [
+                {
+                  "type": "String",
+                  "string": "b"
+                }
+              ]
+            }
+          ],
+          "lines": [
+            "# about rule b"
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    "# about rule a"
+  ]
+}
+-- 076/encoded.tony --
+# about rule a
+- name: a
+- # about rule b
+  name: b
+-- 077/about --
+TestElementHeadComment: a comment of more than one line
+-- 077/in.tony --
+- # one
+  # two
+  1
+-- 077/ir.json --
+{
+  "type": "Array",
+  "values": [
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "lines": [
+        "# one",
+        "# two"
+      ]
+    }
+  ]
+}
+-- 077/encoded.tony --
+- # one
+  # two
+  1
+-- 078/about --
+TestElementHeadComment: a later element's comment of more than one line
+-- 078/in.tony --
+a:
+- 1
+# one
+# two
+- !t 2
+-- 078/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        },
+        {
+          "type": "Comment",
+          "values": [
+            {
+              "type": "Number",
+              "tag": "!t",
+              "int": 2
+            }
+          ],
+          "lines": [
+            "# one",
+            "# two"
+          ]
+        }
+      ]
+    }
+  ]
+}
+-- 078/encoded.tony --
+a:
+- 1
+- # one
+  # two
+  !t 2
+-- 079/about --
+TestBlockLit_OpeningLineComment: a comment on the opening line
+-- 079/in.tony --
+| # hello
+  I am an ape
+  null ape.
+-- 079/ir.json --
+{
+  "type": "String",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      " # hello"
+    ]
+  },
+  "string": "I am an ape\nnull ape.\n"
+}
+-- 079/encoded.tony --
+| # hello
+  I am an ape
+  null ape.
+-- 080/about --
+TestBlockLit_OpeningLineComment: a head comment and a line comment, kept apart
+-- 080/in.tony --
+# what the value is
+| # how it is written
+  ape
+  ape
+-- 080/ir.json --
+{
+  "type": "Comment",
+  "values": [
+    {
+      "type": "String",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # how it is written"
+        ]
+      },
+      "string": "ape\nape\n"
+    }
+  ],
+  "lines": [
+    "# what the value is"
+  ]
+}
+-- 080/encoded.tony --
+# what the value is
+| # how it is written
+  ape
+  ape
+-- 081/about --
+TestBlockLit_OpeningLineComment: on a field's value
+-- 081/in.tony --
+k: | # why
+  ape
+  ape
+-- 081/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "k"
+    }
+  ],
+  "values": [
+    {
+      "type": "String",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          " # why"
+        ]
+      },
+      "string": "ape\nape\n"
+    }
+  ]
+}
+-- 081/encoded.tony --
+k: | # why
+  ape
+  ape
+-- 082/about --
+TestBlockLit_OpeningLineComment: with a chomp indicator
+-- 082/in.tony --
+|- # why
+  ape
+  ape
+-- 082/ir.json --
+{
+  "type": "String",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      " # why"
+    ]
+  },
+  "string": "ape\nape"
+}
+-- 082/encoded.tony --
+|- # why
+  ape
+  ape
+-- 083/about --
+TestBlockLit_OpeningLineComment: a content line that starts with #
+-- 083/in.tony --
+| # hello
+  # not a comment
+  ape
+-- 083/ir.json --
+{
+  "type": "String",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      " # hello"
+    ]
+  },
+  "string": "# not a comment\nape\n"
+}
+-- 083/encoded.tony --
+| # hello
+  # not a comment
+  ape
+-- 084/about --
+TestBlockLit_OpeningLineComment: the space before the # is the comment's, as it is everywhere else
+-- 084/in.tony --
+|   # hello
+  ape
+  ape
+-- 084/ir.json --
+{
+  "type": "String",
+  "comment": {
+    "type": "Comment",
+    "lines": [
+      "   # hello"
+    ]
+  },
+  "string": "ape\nape\n"
+}
+-- 084/encoded.tony --
+|   # hello
+  ape
+  ape
+-- 085/about --
+TestBlockLit_OpeningLineComment: no comment
+-- 085/in.tony --
+|
+  ape
+  ape
+-- 085/ir.json --
+{
+  "type": "String",
+  "string": "ape\nape\n"
+}
+-- 085/encoded.tony --
+|
+  ape
+  ape
+-- 086/about --
+TestKeyIsRefused: a commented merge key
+-- 086/in.tony --
+a: 1
+# c
+<<: x # d
+-- 086/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "Null"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "String",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # d"
+            ]
+          },
+          "string": "x"
+        }
+      ],
+      "lines": [
+        "# c"
+      ]
+    }
+  ]
+}
+-- 086/encoded.tony --
+a: 1
+# c
+<<: x # d

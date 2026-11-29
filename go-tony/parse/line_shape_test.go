@@ -44,18 +44,6 @@ func TestBlockLiteralOpeningLineIsALine(t *testing.T) {
 	}
 }
 
-// The opening line still ends where a line ends: anything which is not whitespace,
-// a comment or the newline is refused, and the message names the byte.
-func TestBlockLiteralOpeningLineStillRefusesJunk(t *testing.T) {
-	for _, src := range []string{"k: |x\n  a\n", "k: |-x\n  a\n", "k: | x\n  a\n"} {
-		if _, err := Parse([]byte(src), ParseTony()); err == nil {
-			t.Errorf("%q was accepted", src)
-		} else if !strings.Contains(err.Error(), "unexpected x") {
-			t.Errorf("%q: error %q does not name the byte", src, err)
-		}
-	}
-}
-
 // The spec's own leading-space example is written `| ` and did not parse. It also
 // claimed the content's trailing whitespace is stripped, and it is kept -- which is
 // what YAML does, so the implementation was right and the document wrong.
@@ -102,38 +90,8 @@ func TestMultiSkipsASectionWithNoValue(t *testing.T) {
 	}
 }
 
-// A dangling ':' is in the grammar nowhere -- the key set is `{a b c}`, bracketed,
-// with no colon -- and it was accepted in exactly one position, as the last pair of
-// a document, where it produced a null the author had not written. So `p:` parsed
-// while it was last and stopped parsing the moment a sibling was written below it
-// (7ba8gz2eh12ksbwxe5n0).
-func TestDanglingColonIsRefused(t *testing.T) {
-	for _, tc := range []struct{ name, src string }{
-		{"as the last pair", "a: 1\np:\n"},
-		{"as the last pair, no trailing newline", "a: 1\np:"},
-		{"tagged, as the last pair", "a: 1\np: !delete\n"},
-		{"as the whole document", "p:\n"},
-		{"nested, as the last pair", "a:\n  b: 1\n  p:\n"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := Parse([]byte(tc.src), ParseTony())
-			if err == nil {
-				t.Fatalf("%q was accepted", tc.src)
-			}
-			// the message names the requirement and both spellings that work. It
-			// says "must be followed by a value" rather than "with no value",
-			// which would be untrue of `a: !delete` -- a tag is not a value.
-			for _, want := range []string{"must be followed by a value", "null", "key set"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("error %q does not say %q", err, want)
-				}
-			}
-		})
-	}
-}
-
 // YAML mode reads what YAML writes, and in YAML a `key:` with nothing after it is
-// an ordinary null.
+// an ordinary null. Tony refuses it (conformance/refuse.txtar 023-027).
 func TestDanglingColonIsYAML(t *testing.T) {
 	for _, src := range []string{"a: 1\np:\n", "a: 1\np:", "p:\n"} {
 		n, err := Parse([]byte(src), ParseYAML())

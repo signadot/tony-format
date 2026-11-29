@@ -1,0 +1,542 @@
+-- 000/doc.tony --
+1
+-- 000/match.tony --
+1
+-- 000/want --
+true
+-- 001/doc.tony --
+0
+-- 001/match.tony --
+1
+-- 001/want --
+false
+-- 002/doc.tony --
+- 1
+-- 002/match.tony --
+- 1
+-- 002/want --
+true
+-- 003/doc.tony --
+[]
+-- 003/match.tony --
+[]
+-- 003/want --
+true
+-- 004/doc.tony --
+- 1
+-- 004/match.tony --
+- 2
+-- 004/want --
+false
+-- 005/doc.tony --
+- 1
+-- 005/match.tony --
+hello
+-- 005/want --
+false
+-- 006/doc.tony --
+a: b
+c: d
+-- 006/match.tony --
+a: b
+-- 006/want --
+true
+-- 007/doc.tony --
+a: b
+-- 007/match.tony --
+a: b
+c: d
+-- 007/want --
+false
+-- 008/doc.tony --
+a: b
+-- 008/match.tony --
+null
+-- 008/want --
+true
+-- 009/doc.tony --
+hello
+-- 009/match.tony --
+!glob 'h*o'
+-- 009/want --
+true
+-- 010/doc.tony --
+hello
+-- 010/match.tony --
+!not.glob 'h*o'
+-- 010/want --
+false
+-- 011/doc.tony --
+a: b
+c: d
+-- 011/match.tony --
+!and
+- a: b
+- c: d
+-- 011/want --
+true
+-- 012/doc.tony --
+a: b
+c: d
+-- 012/match.tony --
+!not.and
+- a: b
+- c: d
+-- 012/want --
+false
+-- 013/doc.tony --
+a: b
+c: d
+-- 013/match.tony --
+!and
+- a: !glob '*'
+- c: d
+-- 013/want --
+true
+-- 014/doc.tony --
+- a: b
+- a: c
+-- 014/match.tony --
+!key(a)
+- a: b
+-- 014/want --
+true
+-- 015/doc.tony --
+- a: b
+- a: c
+-- 015/match.tony --
+!key(a)
+- a: d
+-- 015/want --
+false
+-- 016/doc.tony --
+- a: b
+  b: ccc
+- a: c
+-- 016/match.tony --
+!key(a)
+- a: b
+  b: !glob 'c*'
+-- 016/want --
+true
+-- 017/doc.tony --
+a: b
+c:
+- d:
+    x-foo: 1
+-- 017/match.tony --
+!subtree.field.glob 'x-*'
+-- 017/want --
+true
+-- 018/doc.tony --
+a: b
+c:
+- d:
+    x-foo: 1
+-- 018/match.tony --
+!not.subtree.field.glob 'x-*'
+-- 018/want --
+false
+-- 019/doc.tony --
+a: b
+c: d
+e:
+- 1
+- true
+- 42
+-- 019/match.tony --
+!subtree 42
+-- 019/want --
+true
+-- 020/doc.tony --
+a: b
+c: !mytag d
+e:
+- 1
+- true
+- 42
+-- 020/match.tony --
+c: !tag
+  name: !glob my*
+-- 020/want --
+true
+-- 021/doc.tony --
+a: b
+c: !mytag d
+e:
+- 1
+- true
+- 42
+-- 021/match.tony --
+c: !not.tag
+  name: !glob my*
+-- 021/want --
+false
+-- 022/doc.tony --
+id: 123
+name: Alice
+-- 022/match.tony --
+!let
+let:
+- idMatch: 123
+in:
+  id: .[idMatch]
+-- 022/want --
+true
+-- 023/doc.tony --
+id: 456
+name: Bob
+-- 023/match.tony --
+!let
+let:
+- idMatch: 123
+in:
+  id: .[idMatch]
+-- 023/want --
+false
+-- 024/doc.tony --
+id: 123
+name: Alice
+email: alice@example.com
+-- 024/match.tony --
+!let
+let:
+- idMatch: 123
+in:
+  id: .[idMatch]
+  name: Alice
+-- 024/want --
+true
+-- 025/doc.tony --
+id: 123
+name: Alice
+-- 025/match.tony --
+!let
+let:
+- idMatch: 123
+in:
+  id: .[idMatch]
+-- 025/want --
+true
+-- 026/doc.tony --
+id: .[idMatch]
+name: Alice
+-- 026/match.tony --
+!let
+let:
+- idMatch: 123
+in:
+  id: .[idMatch]
+-- 026/want --
+false
+-- 027/doc.tony --
+a: b
+c: d
+-- 027/match.tony --
+!has-path a
+-- 027/want --
+true
+-- 028/doc.tony --
+a: b
+c: d
+-- 028/match.tony --
+!has-path x
+-- 028/want --
+false
+-- 029/doc.tony --
+a:
+  b: c
+  d: e
+-- 029/match.tony --
+!has-path a.b
+-- 029/want --
+true
+-- 030/doc.tony --
+a:
+  b: c
+  d: e
+-- 030/match.tony --
+!has-path a.x
+-- 030/want --
+false
+-- 031/doc.tony --
+arr:
+- 1
+- 2
+- 3
+-- 031/match.tony --
+!has-path arr[0]
+-- 031/want --
+true
+-- 032/doc.tony --
+arr:
+- 1
+- 2
+-- 032/match.tony --
+!has-path arr[5]
+-- 032/want --
+false
+-- 033/doc.tony --
+- a: 1
+- a: 2
+- a: 3
+-- 033/match.tony --
+!all.has-path a
+-- 033/want --
+true
+-- 034/doc.tony --
+- a: 1
+- a: 2
+- b: 3
+-- 034/match.tony --
+!all.has-path a
+-- 034/want --
+false
+-- 035/doc.tony --
+a: b
+c: d
+-- 035/match.tony --
+!not.has-path x
+-- 035/want --
+true
+-- 036/doc.tony --
+a: b
+c: d
+-- 036/match.tony --
+!not.has-path a
+-- 036/want --
+false
+-- 037/doc.tony --
+a:
+  b: 3
+  d: e
+-- 037/match.tony --
+!at(a.b) 3
+-- 037/want --
+true
+-- 038/doc.tony --
+a:
+  b: 3
+  d: e
+-- 038/match.tony --
+!at(a.b) 4
+-- 038/want --
+false
+-- 039/doc.tony --
+a:
+  b: 3
+-- 039/match.tony --
+!at(a.b).irtype 0
+-- 039/want --
+true
+-- 040/doc.tony --
+a:
+  b: 3
+-- 040/match.tony --
+!at(a)
+b: 3
+-- 040/want --
+true
+-- 041/doc.tony --
+a:
+  b: 3
+-- 041/match.tony --
+!at(a.x) 3
+-- 041/want --
+false
+-- 042/doc.tony --
+a:
+  b: 3
+-- 042/match.tony --
+!at(a.b.c) 3
+-- 042/want --
+false
+-- 043/doc.tony --
+arr:
+- x: 1
+- x: 2
+-- 043/match.tony --
+!at(arr[1].x) 2
+-- 043/want --
+true
+-- 044/doc.tony --
+arr:
+- x: 1
+- x: 2
+-- 044/match.tony --
+!at(arr[5].x) 2
+-- 044/want --
+false
+-- 045/doc.tony --
+arr:
+- x: 1
+- x: 2
+-- 045/match.tony --
+!at(arr[*].x).irtype 0
+-- 045/want --
+true
+-- 046/doc.tony --
+arr:
+- x: 1
+- x: hello
+-- 046/match.tony --
+!at(arr[*].x).irtype 0
+-- 046/want --
+false
+-- 047/doc.tony --
+a:
+  b: 1
+  c: 2
+-- 047/match.tony --
+!at(a.*).irtype 0
+-- 047/want --
+true
+-- 048/doc.tony --
+a:
+  b: hello
+-- 048/match.tony --
+!at(a.b).glob 'h*'
+-- 048/want --
+true
+-- 049/doc.tony --
+a:
+  b: 3
+-- 049/match.tony --
+!not.at(a.x) 3
+-- 049/want --
+true
+-- 050/doc.tony --
+a:
+  b: 3
+-- 050/match.tony --
+!not.at(a.b) 4
+-- 050/want --
+true
+-- 051/doc.tony --
+a:
+  b: 3
+-- 051/match.tony --
+!not.at(a.b) 3
+-- 051/want --
+false
+-- 052/doc.tony --
+a:
+  b: 3
+-- 052/match.tony --
+!at(a.b).not 4
+-- 052/want --
+true
+-- 053/doc.tony --
+a:
+  b: 3
+-- 053/match.tony --
+!at(a.x).not 4
+-- 053/want --
+false
+-- 054/doc.tony --
+- a:
+    b: 1
+- a:
+    b: 2
+-- 054/match.tony --
+!all.at(a.b).irtype 0
+-- 054/want --
+true
+-- 055/doc.tony --
+- a:
+    b: 1
+- a:
+    x: 2
+-- 055/match.tony --
+!all.at(a.b).irtype 0
+-- 055/want --
+false
+-- 056/doc.tony --
+people: !key(name)
+- name: joe
+  x: 1
+- name: bob
+  x: 2
+-- 056/match.tony --
+!at(people(joe).x) 1
+-- 056/want --
+true
+-- 057/doc.tony --
+people: !key(name)
+- name: joe
+  x: 1
+- name: bob
+  x: 2
+-- 057/match.tony --
+!at(people(bob).x) 1
+-- 057/want --
+false
+-- 058/doc.tony --
+people: !key(name)
+- name: joe
+  x: 1
+-- 058/match.tony --
+!at(people(nope).x) 1
+-- 058/want --
+false
+-- 059/doc.tony --
+people:
+- name: joe
+  x: 1
+-- 059/match.tony --
+!at(people(joe).x) 1
+-- 059/want --
+false
+-- 060/doc.tony --
+people: !key(name)
+- name: joe
+  x: 1
+-- 060/match.tony --
+!has-path people(joe).x
+-- 060/want --
+true
+-- 061/doc.tony --
+people: !key(name)
+- name: joe
+  x: 1
+-- 061/match.tony --
+!has-path people(bob)
+-- 061/want --
+false
+-- 062/doc.tony --
+'hello world'
+-- 062/match.tony --
+!regexp 'o w'
+-- 062/want --
+true
+-- 063/doc.tony --
+'hello world'
+-- 063/match.tony --
+!regexp '^o w'
+-- 063/want --
+false
+-- 064/doc.tony --
+hello
+-- 064/match.tony --
+!not.regexp '^h.*o$'
+-- 064/want --
+false
+-- 065/doc.tony --
+answer: 'user:a chose proceed: last time they chose deny'
+-- 065/match.tony --
+answer: !regexp '^\\S+ chose proceed(: |$)'
+-- 065/want --
+true
+-- 066/doc.tony --
+answer: 'user:a chose proceed: last time they chose deny'
+-- 066/match.tony --
+answer: !regexp |-
+  ^\S+ chose deny(: |$)
+-- 066/want --
+false
+-- 067/doc.tony --
+3
+-- 067/match.tony --
+!regexp '3'
+-- 067/want --
+false

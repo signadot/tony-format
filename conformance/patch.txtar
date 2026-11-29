@@ -1,0 +1,437 @@
+-- 000/doc.tony --
+a: 1
+-- 000/patch.tony --
+b: 1
+-- 000/want.tony --
+a: 1
+b: 1
+-- 001/doc.tony --
+a: 1
+-- 001/patch.tony --
+a: null
+-- 001/want.tony --
+a: null
+-- 002/doc.tony --
+a: 1
+-- 002/patch.tony --
+a: !delete null
+-- 002/want.tony --
+{}
+-- 003/doc.tony --
+
+- 1
+- 2
+-- 003/patch.tony --
+
+- !delete 1
+- 2
+-- 003/want.tony --
+- 2
+-- 004/doc.tony --
+[1, 2]
+-- 004/patch.tony --
+
+- !delete 1
+- 2
+-- 004/want.tony --
+[
+  2
+]
+-- 005/doc.tony --
+[1, 2]
+-- 005/patch.tony --
+- !delete 1
+- 2
+-- 005/want.tony --
+[
+  2
+]
+-- 006/doc.tony --
+[1, 2]
+-- 006/patch.tony --
+- !delete 1
+- 2
+- 3
+-- 006/want.tony --
+
+[
+  2
+  3
+]
+-- 007/doc.tony --
+a: 1
+-- 007/patch.tony --
+# s
+string # s
+-- 007/want.tony --
+string
+-- 008/doc.tony --
+[1,2,3]
+-- 008/patch.tony --
+[1,2,4]
+-- 008/want.tony --
+
+[
+  1
+  2
+  4
+]
+-- 009/doc.tony --
+
+f1:
+- 1
+- 2
+-- 009/patch.tony --
+
+{}
+-- 009/want.tony --
+
+f1:
+- 1
+- 2
+-- 010/doc.tony --
+
+- key: 1
+  value: 2
+
+- key: 2
+  value: 3
+-- 010/patch.tony --
+
+!key(key)
+- key: 2
+  value: 33
+-- 010/want.tony --
+
+- key: 1
+  value: 2
+- key: 2
+  value: 33
+-- 011/doc.tony --
+
+x:
+- key: 1
+  value: 2
+
+- key: 2
+  value: 3
+-- 011/patch.tony --
+
+x: !key(key)
+- key: 2
+  value: 33
+-- 011/want.tony --
+
+x:
+- key: 1
+  value: 2
+- key: 2
+  value: 33
+-- 012/doc.tony --
+
+dive-x:
+- key:
+    some-field-1: thing
+    with: structure
+  value: 2
+
+- key: 2
+  value:
+    some-field-2: thing
+    with: structure
+-- 012/patch.tony --
+
+dive-x: !dive
+- match: !field.glob 'some-field-*'
+  patch:
+    crazy: true
+-- 012/want.tony --
+
+dive-x:
+- key:
+    some-field-1:
+      crazy: true
+    with: structure
+  value: 2
+- key: 2
+  value:
+    some-field-2:
+      crazy: true
+    with: structure
+-- 013/doc.tony --
+
+embed-me:
+- key:
+    some-field-1: thing
+    with: structure
+  value: 2
+-- 013/patch.tony --
+
+!embed(X)
+- X
+- X
+-- 013/want.tony --
+
+- embed-me:
+  - key:
+      some-field-1: thing
+      with: structure
+    value: 2
+- embed-me:
+  - key:
+      some-field-1: thing
+      with: structure
+    value: 2
+-- 014/doc.tony --
+
+f1: |
+  signadot-staging
+  alphabet-soup
+  chime-staging
+-- 014/patch.tony --
+
+f1: !pipe |
+  sed -e s/staging/prod/
+-- 014/want.tony --
+
+f1: |
+  signadot-prod
+  alphabet-soup
+  chime-prod
+-- 015/doc.tony --
+
+f1:
+- name: a/b
+  value: x
+- name: b/c
+  value: y
+- name: a/c
+  value: z
+-- 015/patch.tony --
+
+f1: !all
+  value: true
+-- 015/want.tony --
+
+f1:
+- name: a/b
+  value: true
+- name: b/c
+  value: true
+- name: a/c
+  value: true
+-- 016/doc.tony --
+
+f1: a
+f2: b
+-- 016/patch.tony --
+
+!if
+if:
+  f1: a
+then:
+  f3: c
+else:
+  !pass null
+-- 016/want.tony --
+
+f1: a
+f2: b
+f3: c
+-- 017/doc.tony --
+
+f1:
+- name: a/b
+  value: x
+- name: b/c
+  value: y
+- name: a/c
+  value: z
+-- 017/patch.tony --
+
+f1: !all.if
+  if:
+    name: !glob a/*
+  then:
+    value: true
+  else: !pass null
+-- 017/want.tony --
+
+f1:
+- name: a/b
+  value: true
+- name: b/c
+  value: y
+- name: a/c
+  value: true
+-- 018/doc.tony --
+
+'hello world'
+-- 018/patch.tony --
+
+!strdiff(false)
+2: !delete l
+4: !replace
+  from: o
+  to: p
+6: !insert "the "
+-- 018/want.tony --
+
+"help the world"
+-- 019/doc.tony --
+
+'hello world'
+-- 019/patch.tony --
+
+!strdiff(false)
+2: !delete l
+4: !replace
+  from: o
+  to: p
+6: !insert "the "
+15: !insert "!"
+-- 019/want.tony --
+
+"help the world!"
+-- 020/doc.tony --
+|
+  h
+  e
+  l
+  l
+  o
+  
+  w
+  o
+  r
+  l
+  d
+-- 020/patch.tony --
+
+!strdiff(true)
+2: !delete l
+4: !replace
+  from: o
+  to: p
+6: !insert "the\n"
+-- 020/want.tony --
+|
+  h
+  e
+  l
+  p
+  
+  the
+  
+  w
+  o
+  r
+  l
+  d
+-- 021/doc.tony --
+
+- name: a
+- name: b
+-- 021/patch.tony --
+
+!key(name)
+- name: !j a
+-- 021/want.tony --
+
+- name: !j a
+- name: b
+-- 022/doc.tony --
+
+- a
+- b
+-- 022/patch.tony --
+
+!arraydiff
+1: !delete b
+-- 022/want.tony --
+
+- a
+-- 023/doc.tony --
+
+- a
+- b
+-- 023/patch.tony --
+
+!arraydiff
+1: !insert(foo(bar,baz)) c
+-- 023/want.tony --
+
+- a
+- !foo(bar,baz) c
+- b
+-- 024/doc.tony --
+
+a:
+  b: c
+d: e
+-- 024/patch.tony --
+
+!field(a,A).field(d,D) null
+-- 024/want.tony --
+
+A:
+  b: c
+D: e
+-- 025/doc.tony --
+
+a:
+  b: c
+d: e
+-- 025/patch.tony --
+
+z: !insert 1
+zz: !insert 2
+-- 025/want.tony --
+
+a:
+  b: c
+d: e
+z: 1
+zz: 2
+-- 026/doc.tony --
+
+a: { b: c }
+d: e
+-- 026/patch.tony --
+
+z: !insert 1
+zz: !insert 2
+-- 026/want.tony --
+
+a: {
+  b: c
+}
+d: e
+z: 1
+zz: 2
+-- 027/doc.tony --
+
+- name: c
+  image: x
+-- 027/patch.tony --
+
+!key(name)
+- imagePullPolicy: Never
+-- 027/error --
+has no "name" to merge by
+-- 028/doc.tony --
+
+- image: x
+- name: c
+  image: y
+-- 028/patch.tony --
+
+!key(name)
+- name: c
+  imagePullPolicy: Never
+-- 028/want.tony --
+
+- image: x
+- image: y
+  imagePullPolicy: Never
+  name: c

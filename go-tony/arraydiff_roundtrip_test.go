@@ -60,7 +60,7 @@ var arrayRoundTrips = []struct {
 	a:    `[1, 8, 2]`,
 	b:    `[1, 9, 7, 5, 2]`,
 }, {
-	name: "the shipped diffTests[2]",
+	name: "conformance diff 002",
 	a:    "- 1\n- 2\n- hello \n- hello\n- hellp \n- 7\n- 8",
 	b:    "- 2\n- hello\n- hello \n- hello\n- 4\n- 7\n- 9",
 }, {

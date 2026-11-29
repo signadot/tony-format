@@ -1,7 +1,6 @@
 package tony
 
 import (
-	"strconv"
 	"testing"
 
 	"github.com/signadot/tony-format/go-tony/encode"
@@ -136,32 +135,6 @@ func TestDiffRoundTrip(t *testing.T) {
 			if !mergeop.RawEqual(back, a) {
 				t.Errorf("patch(b, reverse(diff))\n%s\nwant a\n%s",
 					encode.MustString(back), encode.MustString(a))
-			}
-		})
-	}
-}
-
-// TestDiffTestsRoundTrip holds the same invariant over the corpus TestDiff
-// already checks the shape of.  A diff whose text is right but which does not
-// apply is not right.
-func TestDiffTestsRoundTrip(t *testing.T) {
-	for i := range diffTests {
-		test := &diffTests[i]
-		t.Run(strconv.Itoa(i), func(t *testing.T) {
-			a := mustParse(t, test.a)
-			b := mustParse(t, test.b)
-			diff := Diff(a, b)
-			if diff == nil {
-				return
-			}
-			got, err := Patch(a, diff)
-			if err != nil {
-				t.Fatalf("patch(a, diff): %v\na\n%s\nb\n%s\ndiff\n%s",
-					err, encode.MustString(a), encode.MustString(b), encode.MustString(diff))
-			}
-			if !mergeop.RawEqual(got, b) {
-				t.Errorf("patch(a, diff)\n%s\nwant b\n%s\ndiff\n%s",
-					encode.MustString(got), encode.MustString(b), encode.MustString(diff))
 			}
 		})
 	}
