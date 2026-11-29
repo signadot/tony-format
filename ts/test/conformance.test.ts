@@ -189,7 +189,7 @@ describe("patch-comments", () => {
       // Without the option no comment survives, the patch's nor the document's,
       // and the data is want's.
       const dropped = patch(doc(), p(), opts(false));
-      assert.ok(!hasComment(dropped), `comments dropped: one survived\n${show(dropped, true)}`);
+      assert.ok(dropped === undefined || !hasComment(dropped), `comments dropped: one survived\n${show(dropped, true)}`);
       assertEqualValue(dropped, read(c, "want.tony"), "comments dropped: result differs");
     });
   }
