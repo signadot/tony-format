@@ -16,13 +16,15 @@ Section names are `<case>/<part>`: the case is a three-digit number, and the par
 one case share it. A part ending in `.tony` is a Tony document, `.json` a JSON one.
 
 Tony documents are read with their comments dropped, except in the files named
-for comments, where they are kept and where they go is the point.
+for comments, where they are kept and where they go is the point, and in
+`refuse.txtar`, where a refusal holds either way.
 
 | file | parts | the case holds when |
 |---|---|---|
 | `parse.txtar` | `in.tony` `ir.json` `encoded.tony` | in reads as a value equal to ir.json; encoded.tony reads as that value too, and so does the implementation's own encoding of it |
 | `comments.txtar` | `about` `in.tony` `ir.json` `encoded.tony` | as for `parse.txtar`, with comments kept in reading and in writing; `about` names the go-tony test the case came from |
-| `refuse.txtar` | `in.tony` [`error`] | in is refused |
+| `refuse.txtar` | `in.tony` [`error`] | in is refused, read with comments dropped and read with them kept |
+| | `in.json` [`error`] | in, read as [IR](../docs/ir.md) JSON, is refused |
 | `patch.txtar` | `doc.tony` `patch.tony` `want.tony` | patching doc with patch gives a value equal to want |
 | | `doc.tony` `patch.tony` `error` | patching doc with patch is refused |
 | `match.txtar` | `doc.tony` `match.tony` `want` | matching doc against match answers `want`, `true` or `false` |

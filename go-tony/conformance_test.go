@@ -278,11 +278,22 @@ func TestConformanceParse(t *testing.T) {
 func TestConformanceRefuse(t *testing.T) {
 	for _, c := range loadConformance(t, "refuse") {
 		t.Run(c.name, func(t *testing.T) {
-			n, err := parse.Parse([]byte(c.files["in.tony"]))
-			if err == nil {
-				t.Fatalf("accepted %q as\n%s", c.files["in.tony"], encode.MustString(n))
+			if src, ok := c.files["in.json"]; ok {
+				var n ir.Node
+				err := json.Unmarshal([]byte(src), &n)
+				if err == nil {
+					t.Fatalf("accepted %s as IR", src)
+				}
+				checkError(t, err, c.files["error"])
+				return
 			}
-			checkError(t, err, c.files["error"])
+			for _, opts := range [][]parse.ParseOption{nil, {parse.ParseComments(true)}} {
+				n, err := parse.Parse([]byte(c.files["in.tony"]), opts...)
+				if err == nil {
+					t.Fatalf("accepted %q (comments kept: %v) as\n%s", c.files["in.tony"], opts != nil, encode.MustString(n))
+				}
+				checkError(t, err, c.files["error"])
+			}
 		})
 	}
 }

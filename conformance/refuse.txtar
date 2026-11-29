@@ -1,5 +1,7 @@
-Inputs a Tony reader refuses. Each case's error part, when present, lists text
-go-tony's message contains (one per line); only go-tony is held to it.
+Inputs a Tony reader refuses: an in.tony is refused read with comments dropped
+and read with them kept, and an in.json is refused read as IR (docs/ir.md). Each
+case's error part, when present, lists text go-tony's message contains (one per
+line); only go-tony is held to it.
 
 000-004  a key written twice in one object (p478tacqh12krg32msn0 item 3). Every
          consumer picked its own field: ir.Get the first, ToMap the last.
@@ -18,6 +20,11 @@ go-tony's message contains (one per line); only go-tony is held to it.
 056-059  a document that is only a tag (vsdn9vfbh12ksnb6wsn0).
 060-063  a merge key over a value which is not a string (hgmxeqa1h12krafc1dng;
          docs/tony.md, String merge keys).
+064-065  the same under a head comment and with a line comment: refused through
+         the comment, when comments are kept.
+066-067  the same in IR JSON, the second under a comment node.
+068-070  IR JSON objects which are not one: a value with no field, a field with no
+         value, and an int key beside a string key.
 -- 000/in.tony --
 a: 1
 a: 2
@@ -252,3 +259,33 @@ a: 1
 <<: 1
 -- 063/error --
 a merge key takes a string, got Number
+-- 064/in.tony --
+a: 1
+# c
+<<: 1
+-- 064/error --
+a merge key takes a string, got Number
+-- 065/in.tony --
+<<: 1 # c
+-- 065/error --
+a merge key takes a string, got Number
+-- 066/in.json --
+{"type": "Object", "fields": [{"type": "Null"}], "values": [{"type": "Object"}]}
+-- 066/error --
+a merge key takes a string, got Object
+-- 067/in.json --
+{"type": "Object", "fields": [{"type": "Null"}], "values": [{"type": "Comment", "lines": ["# c"], "values": [{"type": "Number", "int": 1}]}]}
+-- 067/error --
+a merge key takes a string, got Number
+-- 068/in.json --
+{"type": "Object", "fields": [], "values": [{"type": "Null"}]}
+-- 068/error --
+0 fields and 1 values
+-- 069/in.json --
+{"type": "Object", "fields": [{"type": "String", "string": "a"}], "values": []}
+-- 069/error --
+1 fields and 0 values
+-- 070/in.json --
+{"type": "Object", "fields": [{"type": "Number", "int": 1}, {"type": "String", "string": "b"}], "values": [{"type": "Null"}, {"type": "Null"}]}
+-- 070/error --
+mixed field types

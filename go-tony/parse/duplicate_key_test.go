@@ -13,8 +13,8 @@ import (
 // carry several), are conformance/refuse.txtar 000-004 and parse.txtar 044-046;
 // these are the other formats. A merge key takes a string (docs/tony.md, String
 // merge keys), and anything else is refused too (hgmxeqa1h12krafc1dng): the Tony
-// cases are refuse.txtar 060-063 and parse.txtar 065; these are YAML's, and
-// comments kept.
+// cases are refuse.txtar 060-065, parse.txtar 065 and comments.txtar 086; this
+// is YAML's.
 func TestKeyIsRefused(t *testing.T) {
 	for _, tc := range []struct {
 		name, src string
@@ -23,7 +23,6 @@ func TestKeyIsRefused(t *testing.T) {
 	}{
 		{"json", `{"a": 1, "a": 2}`, []ParseOption{ParseJSON()}, `duplicate key "a"`},
 		{"yaml", "a: 1\na: 2\n", []ParseOption{ParseYAML()}, `duplicate key "a"`},
-		{"merge key under a head comment", "a: 1\n# c\n<<: 1\n", []ParseOption{ParseComments(true)}, "a merge key takes a string, got Number"},
 		{"yaml merge key over a mapping", "<<: {m: 1}\n", []ParseOption{ParseYAML()}, "a merge key takes a string, got Object"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,14 +34,5 @@ func TestKeyIsRefused(t *testing.T) {
 				t.Errorf("%q: error %q does not say %s", tc.src, err, tc.want)
 			}
 		})
-	}
-
-	// Not refused: a commented merge key.
-	for _, src := range []string{
-		"# c\n<<: x # d\n",
-	} {
-		if _, err := Parse([]byte(src), ParseComments(true)); err != nil {
-			t.Errorf("%q refused: %v", src, err)
-		}
 	}
 }

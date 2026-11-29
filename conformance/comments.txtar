@@ -32,6 +32,8 @@ the array's, and after a '- ' is the element's (haw04psch12ksnn2j1n0).
          (haw04psch12ksnn2j1n0).
 079-085  a comment on a block literal's opening line is the literal's line
          comment, not a head comment on its content.
+086      a merge key's string under a head comment and with a line comment is
+         still a string (hgmxeqa1h12krafc1dng).
 -- 000/about --
 TestCommentAlignment: head comment on scalar
 -- 000/in.tony --
@@ -3691,3 +3693,50 @@ TestBlockLit_OpeningLineComment: no comment
 |
   ape
   ape
+-- 086/about --
+TestKeyIsRefused: a commented merge key
+-- 086/in.tony --
+a: 1
+# c
+<<: x # d
+-- 086/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    },
+    {
+      "type": "Null"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "String",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              " # d"
+            ]
+          },
+          "string": "x"
+        }
+      ],
+      "lines": [
+        "# c"
+      ]
+    }
+  ]
+}
+-- 086/encoded.tony --
+a: 1
+# c
+<<: x # d
