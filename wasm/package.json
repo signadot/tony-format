@@ -1,0 +1,26 @@
+{
+  "name": "tony-wasm",
+  "description": "go-tony built to WebAssembly: parse, encode, patch, match, trim and diff Tony documents from JavaScript",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./tony.wasm": "./tony.wasm"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "wasm_exec.js",
+    "tony.wasm"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
