@@ -7,6 +7,8 @@ A data format where patches, queries, and schemas are expressed as documents the
 - [Documentation](https://signadot.github.io/tony-format/)
 - [Why Tony? Comparisons with Kustomize, Helm, and others](docs/comparison.md)
 - [Go](go-tony/README.md)
+- [TypeScript](docs/typescript.md), a native implementation
+- [WebAssembly](docs/wasm.md), go-tony for JavaScript
 
 ## Status
 
