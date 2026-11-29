@@ -94,14 +94,30 @@ runParse("comments", true);
 describe("refuse", () => {
   for (const c of load("refuse")) {
     it(c.name, () => {
-      let n: Node | undefined;
-      try {
-        n = parse(part(c, "in.tony"));
-      } catch (e) {
-        if (e instanceof TonyError) return;
-        throw e;
+      // An in.json is refused read as IR: fromJSON says so with a "json:" error,
+      // and anything else thrown is a bug, not a refusal.
+      if (c.files.has("in.json")) {
+        const src = part(c, "in.json");
+        let n: Node;
+        try {
+          n = fromJSON(src);
+        } catch (e) {
+          if (e instanceof Error && e.message.startsWith("json:")) return;
+          throw e;
+        }
+        assert.fail(`accepted ${src} as IR ${valueJSON(n)}`);
       }
-      assert.fail(`accepted ${JSON.stringify(part(c, "in.tony"))} as ${valueJSON(n)}`);
+      // An in.tony is refused read with comments dropped and with them kept.
+      for (const comments of [false, true]) {
+        let n: Node | undefined;
+        try {
+          n = parse(part(c, "in.tony"), { comments });
+        } catch (e) {
+          if (e instanceof TonyError) continue;
+          throw e;
+        }
+        assert.fail(`accepted ${JSON.stringify(part(c, "in.tony"))} (comments kept: ${comments}) as ${valueJSON(n)}`);
+      }
     });
   }
 });

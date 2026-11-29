@@ -191,8 +191,17 @@ function toNode(v: JValue): Node {
   if (n.type === "Object" && (n.fields?.length ?? 0) !== (n.values?.length ?? 0)) {
     throw new Error("json: an object has one value per field");
   }
-  // A merge key takes a string, as the parser holds it to.
+  // A field is a string, an int or a merge key (Null), and an object's are all
+  // strings and merge keys or all ints; a merge key takes a string, as the
+  // parser holds it to.
   if (n.type === "Object") {
+    let kind: string | undefined;
+    for (const f of n.fields ?? []) {
+      const k = f.type === "Null" ? "String" : f.type;
+      if (k !== "String" && k !== "Number") throw new Error(`json: invalid field type ${f.type}`);
+      if (kind === undefined) kind = k;
+      else if (kind !== k) throw new Error(`json: mixed field types ${kind} and ${f.type}`);
+    }
     (n.fields ?? []).forEach((f, i) => {
       let v: Node | undefined = n.values![i];
       while (v && v.type === "Comment") v = v.values?.[0];
