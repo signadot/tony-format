@@ -2,6 +2,7 @@
 blocked_by: []
 blocks: []
 branches: []
+closed_by: 2e06fe4e97206e9d1fb007e0011203cfe9f0d289
 commits: []
 created: "2026-11-29T01:51:44.434125+01:00"
 duplicates: []
@@ -10,5 +11,5 @@ labels:
 - bug
 - correctness
 related_issues: []
-status: open
-updated: "2026-11-29T10:11:05.98932+01:00"
+status: closed
+updated: "2026-11-29T10:39:46.316198+01:00"
