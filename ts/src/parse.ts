@@ -21,7 +21,7 @@ import {
   tagRemove,
   keyName,
 } from "./ir.ts";
-import { attachComments, type CommentSink } from "./comments.ts";
+import { attachComments, Recorder } from "./comments.ts";
 
 export interface ParseOptions {
   // keep comments (docs/ir.md, Comments); they are dropped otherwise
@@ -58,11 +58,12 @@ const scalarKinds = new Set<Kind>(["literal", "string", "int", "float", "null", 
 class Parser {
   toks: Token[];
   i = 0;
-  sink: CommentSink | undefined;
+  // what the comment pass needs to know, when comments are kept
+  rec: Recorder | undefined;
 
   constructor(toks: Token[], comments: boolean) {
     this.toks = toks;
-    this.sink = comments ? new Map() : undefined;
+    this.rec = comments ? new Recorder() : undefined;
   }
 
   fail(msg: string, t?: Token): never {
@@ -96,7 +97,7 @@ class Parser {
     const v = this.value(root, undefined);
     const rest = this.peek();
     if (rest) this.fail(`unexpected ${describe(rest)} after the document's value`, rest);
-    if (this.sink) return attachComments(v, this.toks);
+    if (this.rec) return attachComments(v, this.toks, this.rec);
     return v;
   }
 
@@ -143,6 +144,7 @@ class Parser {
         if (tag) this.fail(`two tags on one node, ${tag.text} and ${t.text}: tags compose with '.', as ${tag.text}.${t.text.slice(1)}`, t);
         this.next();
         const v = this.value(place, t, t);
+        this.rec?.introduces(t, v);
         return v;
       }
       case "{":
@@ -192,13 +194,13 @@ class Parser {
         this.fail(`${describe(t)} is not a value`, t);
     }
     if (tag) n.tag = n.tag ? tagCompose(n.tag, [], tag.text) : tag.text;
-    this.note(n, t, t);
+    this.note(n, t, t, tag);
     return n;
   }
 
   // note records where a node's text began and ended, for the comment pass.
-  note(n: Node, start: Token, end: Token, intro?: Token) {
-    this.sink?.set(n, { start, end, intro });
+  note(n: Node, start: Token, end: Token, tag?: Token) {
+    this.rec?.node(n, start, end, tag);
   }
 
   blockObject(indent: number, tag?: Token): Node {
@@ -220,6 +222,8 @@ class Parser {
       const place: Place = { intro: colon, indent: indent + 2, dash: indent, what: "colon" };
       const v = this.value(place, colon);
       values.push(v);
+      this.rec?.introduces(colon, v);
+      if (fields.length > 1) this.rec?.introduces(k, v);
       last = this.lastConsumed();
       const n = this.peek();
       if (!n) break;
@@ -233,7 +237,7 @@ class Parser {
       }
     }
     const obj = makeObject(fields, values, keyToks, tag ? tag.text : undefined, this);
-    this.note(obj, startTok, last);
+    this.note(obj, startTok, last, tag);
     return obj;
   }
 
@@ -251,7 +255,9 @@ class Parser {
       const d = this.next();
       if (d.kind !== "dash") this.fail(`${describe(d)} where a '- ' goes`, d);
       const place: Place = { intro: d, indent: dash + 2, dash: dash + 2, what: "dash" };
-      values.push(this.value(place, d));
+      const v = this.value(place, d);
+      values.push(v);
+      if (values.length > 1) this.rec?.introduces(d, v);
       last = this.lastConsumed();
       const n = this.peek();
       if (!n) break;
@@ -262,7 +268,7 @@ class Parser {
     }
     const arr: Node = { type: "Array", values };
     if (tag) arr.tag = tag.text;
-    this.note(arr, startTok, last);
+    this.note(arr, startTok, last, tag);
     return arr;
   }
 
@@ -270,11 +276,11 @@ class Parser {
   bracketed(tag?: Token): Node {
     const open = this.next();
     const t = tag ? tagCompose(BracketTag, [], tag.text) : BracketTag;
-    if (open.kind === "{") return this.bracketObject(open, t);
-    return this.bracketArray(open, t);
+    if (open.kind === "{") return this.bracketObject(open, t, tag);
+    return this.bracketArray(open, t, tag);
   }
 
-  bracketObject(open: Token, tag: string): Node {
+  bracketObject(open: Token, tag: string, tagTok?: Token): Node {
     const fields: Node[] = [];
     const values: Node[] = [];
     const keyToks: Token[] = [];
@@ -284,7 +290,7 @@ class Parser {
       if (!t) this.fail("'{' not closed", open);
       if (t.kind === "}") {
         const obj = makeObject(fields, values, keyToks, tag, this);
-        this.note(obj, open, t);
+        this.note(obj, open, t, tagTok);
         return obj;
       }
       if (t.kind === ",") {
@@ -300,7 +306,10 @@ class Parser {
       const n = this.peek();
       if (n && n.kind === "colon" && n.line === t.endLine) {
         this.next();
-        values.push(this.bracketValue(n, "}"));
+        const v = this.bracketValue(n, "}");
+        values.push(v);
+        this.rec?.introduces(t, v);
+        this.rec?.introduces(n, v);
         continue;
       }
       // A key set: the key alone is a key with a null value, and a tag written
@@ -310,15 +319,18 @@ class Parser {
         const v: Node = { type: "Null", tag: n.text };
         this.note(v, n, n);
         values.push(v);
+        this.rec?.introduces(t, v);
+        this.rec?.introduces(n, v);
         continue;
       }
       const v: Node = { type: "Null" };
       this.note(v, t, t);
       values.push(v);
+      this.rec?.introduces(t, v);
     }
   }
 
-  bracketArray(open: Token, tag: string): Node {
+  bracketArray(open: Token, tag: string, tagTok?: Token): Node {
     const values: Node[] = [];
     let comma = false;
     for (;;) {
@@ -327,7 +339,7 @@ class Parser {
       if (t.kind === "]") {
         this.next();
         const arr: Node = { type: "Array", values, tag };
-        this.note(arr, open, t);
+        this.note(arr, open, t, tagTok);
         return arr;
       }
       if (t.kind === ",") {
@@ -354,15 +366,21 @@ class Parser {
       if (t && (t.kind === "," || t.kind === "}" || t.kind === "]")) {
         const v: Node = { type: "Null", tag: tag.text };
         this.note(v, tag, tag);
+        this.rec?.introduces(tag, v);
         return v;
       }
       if (t && t.kind === "tag") this.fail(`two tags on one node, ${tag.text} and ${t.text}`, t);
     }
     if (!t) this.fail(`'${close === "}" ? "{" : "["}' not closed`);
-    if (t.kind === "{" || t.kind === "[") return this.bracketed(tag);
-    if (scalarKinds.has(t.kind)) {
+    let v: Node | undefined;
+    if (t.kind === "{" || t.kind === "[") v = this.bracketed(tag);
+    else if (scalarKinds.has(t.kind)) {
       this.next();
-      return this.scalar(t, tag);
+      v = this.scalar(t, tag);
+    }
+    if (v) {
+      if (tag) this.rec?.introduces(tag, v);
+      return v;
     }
     if (colon && (t.kind === "," || t.kind === "}")) {
       this.fail("a ':' must be followed by a value: write `null` for a null, or drop the ':' to write a key set", colon);
