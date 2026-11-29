@@ -23,6 +23,11 @@ func TestUnmarshalRefusesAMalformedObject(t *testing.T) {
 			src:  `{"type":"Object","fields":[{"type":"String","string":"a"}],"values":[]}`,
 			want: "1 fields and 0 values",
 		},
+		{
+			name: "a merge key over a value which is not a string",
+			src:  `{"type":"Object","fields":[{"type":"Null"}],"values":[{"type":"Object","fields":[],"values":[]}]}`,
+			want: "a merge key takes a string, got Object",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {
@@ -53,12 +58,12 @@ func TestUnmarshalTakesANullFieldKeyAsAString(t *testing.T) {
 	}{
 		{
 			name: "a null key beside a string key",
-			src:  `{"type":"Object","fields":[{"type":"Null"},{"type":"String","string":"b"}],"values":[{"type":"Null"},{"type":"Null"}]}`,
+			src:  `{"type":"Object","fields":[{"type":"Null"},{"type":"String","string":"b"}],"values":[{"type":"String","string":"x"},{"type":"Null"}]}`,
 			ok:   true,
 		},
 		{
 			name: "two null keys",
-			src:  `{"type":"Object","fields":[{"type":"Null"},{"type":"Null"}],"values":[{"type":"Null"},{"type":"Null"}]}`,
+			src:  `{"type":"Object","fields":[{"type":"Null"},{"type":"Null"}],"values":[{"type":"String","string":"x"},{"type":"String","string":"y"}]}`,
 			ok:   true,
 		},
 		{

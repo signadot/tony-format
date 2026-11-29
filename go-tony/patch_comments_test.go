@@ -89,7 +89,7 @@ func TestPatchCommentsLeaveTheDataAlone(t *testing.T) {
 	for _, tc := range []struct{ name, doc, patch string }{
 		{"a field added", "a: 1\n", "# c\nb: 2\n"},
 		{"a field replaced", "a: 1\n", "# c\na: 2 # l\n"},
-		{"a merge key", "a: 1\n<<: {m: 1}\nz: 2\n", "# c\nz: 3\n"},
+		{"a merge key", "a: 1\n<<: m\nz: 2\n", "# c\nz: 3\n"},
 		{"nested", "a:\n  b: 1\n", "a:\n  # c\n  b: 2\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

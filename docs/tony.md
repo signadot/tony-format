@@ -716,7 +716,8 @@ These are used in diffs between arrays and between strings.
 
 Tony supports [YAML merge keys](https://yaml.org/type/merge.html) but uses them
 in a way incompatible with YAML.  Rather than taking mappings as values, Tony
-only supports string values for merge keys.
+only supports string values for merge keys: a merge key over anything else is
+refused, in a document and in IR alike.
 
 There is correspondingly an encoding option to inject the merge key values at
 the indentation level of the mapping:

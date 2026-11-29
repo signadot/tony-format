@@ -116,6 +116,12 @@ func (y *Node) UnmarshalJSON(d []byte) error {
 			if v.Type == CommentType && len(v.Values) != 1 {
 				return fmt.Errorf("malformed head comment with %d values", len(v.Values))
 			}
+			// A merge key takes a string, as the parser holds it to.
+			if y.Fields[i].Type == NullType {
+				if u := Uncomment(v); u.Type != StringType {
+					return fmt.Errorf("a merge key takes a string, got %s", u.Type)
+				}
+			}
 		}
 	case ArrayType:
 		for i, v := range y.Values {

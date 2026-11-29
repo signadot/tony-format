@@ -105,7 +105,7 @@ func TestIRRefusesAPatternItCannotRead(t *testing.T) {
 		want:    "expects an object over the fields of an IR node, got Null",
 	}, {
 		name:    "a key which is not a name",
-		pattern: `!ir {<<: 3}`,
+		pattern: `!ir {<<: x}`,
 		want:    "a key names a field of an IR node",
 	}} {
 		t.Run(tc.name, func(t *testing.T) {

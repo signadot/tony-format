@@ -50,7 +50,7 @@ func TestAllAndDiveKeepTheContainerTag(t *testing.T) {
 	}
 
 	// A tagged element under !all keeps its tag, and a merge key stays a merge key.
-	doc = parseT(t, "m: {<<: {x: 1}, a: !t1 {y: 1}}")
+	doc = parseT(t, "m: {<<: x, a: !t1 {y: 1}}")
 	out, err := Patch(doc, parseT(t, "m: !all {z: 1}"))
 	if err != nil {
 		t.Fatal(err)

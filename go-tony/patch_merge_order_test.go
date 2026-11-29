@@ -54,8 +54,8 @@ func parseDoc(t *testing.T, src string, comments bool) *ir.Node {
 // it merges over depends on it -- and comments must not move it, whether they
 // are dropped or kept.
 func TestPatchKeepsMergeKeyOrder(t *testing.T) {
-	const plain = "a: 1\n<<: {m: 1}\nz: 2\n"
-	const commented = "# lead\na: 1 # latch\n<<: {m: 1}\n# above z\nz: 2\n"
+	const plain = "a: 1\n<<: m\nz: 2\n"
+	const commented = "# lead\na: 1 # latch\n<<: m\n# above z\nz: 2\n"
 
 	want := fieldOrder(t, mustPatch(t, parseDoc(t, plain, false)))
 	if len(want) < 3 {

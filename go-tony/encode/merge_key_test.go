@@ -24,7 +24,7 @@ func TestMergeKeyRoundTrip(t *testing.T) {
 		{"alone", "<<: \"{{ tpl }}\"\n"},
 		{"nested in an object", "a:\n  <<: \"{{ tpl }}\"\n  b: 2\n"},
 		{"two of them", "<<: \"{{ a }}\"\n<<: \"{{ b }}\"\n"},
-		{"object value", "<<:\n  x: 1\n"},
+		{"block string value", "<<: |\n  x: 1\n"},
 		{"in a list element", "- <<: \"{{ tpl }}\"\n  a: 1\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

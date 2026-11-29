@@ -890,6 +890,15 @@ func objFromKVs(at *ir.Node, kvs []ir.KeyVal, tag string, keyToks []token.Token,
 			}
 			shown = strconv.FormatInt(*key.Int64, 10)
 			name = "i:" + shown
+		case ir.NullType:
+			// A merge key takes a string (docs/tony.md, String merge keys):
+			// what it means is text injected at the object's indentation, and
+			// anything else injected there reads back as something else.
+			if v := ir.Uncomment(kvs[i].Val); v.Type != ir.StringType {
+				return nil, fmt.Errorf("%w: a merge key takes a string, got %s %s",
+					ErrParse, v.Type, keyToks[i].Pos)
+			}
+			continue
 		default:
 			continue
 		}
