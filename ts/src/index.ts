@@ -1,0 +1,10 @@
+export * from "./ir.ts";
+export { toJSON, fromJSON } from "./irjson.ts";
+export { equalValue, sameData, sameDocument, valueJSON, hasComment, uncomment, stripComments } from "./equal.ts";
+export { parse, type ParseOptions } from "./parse.ts";
+export { TonyError } from "./errors.ts";
+export { encode, type EncodeOptions } from "./encode.ts";
+export { patch, type PatchOptions } from "./patch.ts";
+export { match } from "./match.ts";
+export { trim } from "./trim.ts";
+export { diff, type DiffOptions } from "./diff.ts";
