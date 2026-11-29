@@ -271,3 +271,64 @@ export function expandLet(child: Node): Node {
   if (left.length) throw new TonyError(`let does not bind ${left.map((r) => `.[${r}]`).join(", ")}`);
   return res;
 }
+
+// ---- !comment: a node's comments as data (docs/matchpatch.md)
+
+export interface CommentOperand {
+  head?: Node;
+  line?: Node;
+  value?: Node;
+}
+
+export function commentOperand(child: Node, args: string[]): CommentOperand {
+  if (args.length) throw new TonyError(`!comment takes no args; the operand names the positions, got ${args.join(",")}`);
+  if (child.type !== "Object") throw new TonyError(`!comment's operand is an object naming "head", "line" or both`);
+  for (const k of child.fields!) {
+    const f = fieldName(k);
+    if (f !== "head" && f !== "line" && f !== "value") throw new TonyError(`!comment's operand names "head", "line" or "value", got ${JSON.stringify(f)}`);
+  }
+  return { head: get(child, "head"), line: get(child, "line"), value: get(child, "value") };
+}
+
+// asks: the operand names a position and does not leave it alone with !pass.
+export function asks(op: Node | undefined): op is Node {
+  return op !== undefined && !tagHas(op.tag, "!pass");
+}
+
+// commentLines reads a position's operand: a list of lines, or null for none.
+export function commentLines(op: Node): string[] {
+  if (op.type === "Null") return [];
+  if (op.type !== "Array") throw new TonyError(`!comment's operand is a list of lines or null, got ${op.type}`);
+  return op.values!.map((v, i) => {
+    if (v.type !== "String") throw new TonyError(`comment line ${i} is a ${v.type}, and a comment line is a string`);
+    return v.string!;
+  });
+}
+
+// headLines and lineLines answer the comments n holds, n being the comment
+// node wrapping a value or the value itself.
+export function headLines(n: Node): string[] {
+  return n.type === "Comment" && n.values?.length === 1 ? (n.lines ?? []) : [];
+}
+
+export function lineLines(n: Node): string[] {
+  const t = n.type === "Comment" && n.values?.length === 1 ? n.values[0] : n;
+  return t.comment?.lines ?? [];
+}
+
+export function setHead(n: Node, lines: string[]): Node {
+  const inner = n.type === "Comment" && n.values?.length === 1 ? n.values[0] : n;
+  if (lines.length === 0) return inner;
+  return { type: "Comment", lines, values: [inner] };
+}
+
+export function setLine(n: Node, lines: string[]): Node {
+  const t = n.type === "Comment" && n.values?.length === 1 ? n.values[0] : n;
+  if (lines.length === 0) delete t.comment;
+  else t.comment = { type: "Comment", lines };
+  return n;
+}
+
+export function sameLines(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((l, i) => l === b[i]);
+}

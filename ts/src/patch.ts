@@ -22,7 +22,22 @@ import {
 } from "./ir.ts";
 import { stripComments, uncomment } from "./equal.ts";
 import { TonyError } from "./errors.ts";
-import { type Ctx, type Split, ops, splitChild, chainHasOp, rawEqual, get, fieldName, expandLet } from "./ops.ts";
+import {
+  type Ctx,
+  type Split,
+  ops,
+  splitChild,
+  chainHasOp,
+  rawEqual,
+  get,
+  fieldName,
+  expandLet,
+  commentOperand,
+  asks,
+  commentLines,
+  setHead,
+  setLine,
+} from "./ops.ts";
 import { matchWith, byteOrder } from "./match.ts";
 import { keyOf } from "./keyed.ts";
 import { encode } from "./encode.ts";
@@ -389,6 +404,18 @@ function patchOp(s: Split, doc: Node, ctx: Ctx, field: string | undefined): Node
       if (child.type !== "Object") throw new TonyError("!arraydiff needs an object");
       if (doc.type !== "Array") throw new TonyError(`!arraydiff only applies to arrays, got ${doc.type}`);
       return retagFromDiff(doc, arrayPatch(doc, child, ctx), child, ctx);
+    }
+    case "comment": {
+      const c = commentOperand(child, args);
+      let res = doc;
+      if (c.value) {
+        const next = pf(res, c.value);
+        if (!next) return undefined;
+        res = next;
+      }
+      if (asks(c.line)) res = setLine(res, commentLines(c.line));
+      if (asks(c.head)) res = setHead(res, commentLines(c.head));
+      return res;
     }
     case "addtag": {
       nargs(1);

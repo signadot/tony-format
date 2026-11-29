@@ -3,7 +3,7 @@
 import { type Node, stringNode, arrayNode, objectNode, stripPresentation, tagArgs } from "./ir.ts";
 import { uncomment } from "./equal.ts";
 import { TonyError } from "./errors.ts";
-import { type Ctx, ops, splitChild, rawEqual, get, fieldName, expandLet } from "./ops.ts";
+import { type Ctx, ops, splitChild, rawEqual, get, fieldName, expandLet, commentOperand, asks, commentLines, headLines, lineLines, sameLines } from "./ops.ts";
 import { listKPath, getKPath, parseKPath, type At } from "./kpath.ts";
 import { keyOf } from "./keyed.ts";
 
@@ -14,9 +14,17 @@ export function match(doc: Node, pattern: Node): boolean {
 
 // field is the name of the field doc is the value of, which !field matches.
 export function matchWith(doc: Node, m: Node, ctx: Ctx, field?: string): boolean {
+  // !comment asks about the comment node wrapping a value, so it is kept.
+  const wrapped = doc;
   doc = uncomment(doc) ?? { type: "Null" };
   m = uncomment(m) ?? { type: "Null" };
   const s = splitChild(m);
+  if (s.op === "comment") {
+    const c = commentOperand(s.child!, s.args);
+    if (asks(c.head) && !sameLines(headLines(wrapped), commentLines(c.head))) return false;
+    if (asks(c.line) && !sameLines(lineLines(wrapped), commentLines(c.line))) return false;
+    return c.value ? matchWith(wrapped, c.value, ctx, field) : true;
+  }
   if (s.op !== "") return matchOp(s.op, s.args, s.child!, doc, ctx, field);
   if (doc.type !== m.type && m.type !== "Null") return false;
   switch (m.type) {
