@@ -27,6 +27,8 @@ nav:
   - o: o/README.md
   - LSP: o/o-system-lsp.md
   - Golang: gomap.md
+  - TypeScript: typescript.md
+  - WebAssembly: wasm.md
   - logd: logd/index.md
   - 'logd: What a write must be': logd/writes.md
   - 'logd: Keyed arrays': logd/keyed.md
