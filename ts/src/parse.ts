@@ -22,6 +22,7 @@ import {
   keyName,
 } from "./ir.ts";
 import { attachComments, Recorder } from "./comments.ts";
+import { uncomment } from "./equal.ts";
 
 export interface ParseOptions {
   // keep comments (docs/ir.md, Comments); they are dropped otherwise
@@ -447,6 +448,11 @@ function makeObject(fields: Node[], values: Node[], keyToks: Token[], tag: strin
   let kind: "string" | "int" | undefined;
   for (let i = 0; i < fields.length; i++) {
     const f = fields[i];
+    // A merge key takes a string (docs/tony.md, String merge keys).
+    if (f.type === "Null") {
+      const v = uncomment(values[i]);
+      if (!v || v.type !== "String") p.fail(`a merge key takes a string, got ${v ? v.type : "a comment"}`, keyToks[i]);
+    }
     const name = keyName(f);
     if (name !== undefined) {
       if (seen.has(name)) {

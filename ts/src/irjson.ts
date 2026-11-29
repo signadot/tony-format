@@ -191,6 +191,16 @@ function toNode(v: JValue): Node {
   if (n.type === "Object" && (n.fields?.length ?? 0) !== (n.values?.length ?? 0)) {
     throw new Error("json: an object has one value per field");
   }
+  // A merge key takes a string, as the parser holds it to.
+  if (n.type === "Object") {
+    (n.fields ?? []).forEach((f, i) => {
+      let v: Node | undefined = n.values![i];
+      while (v && v.type === "Comment") v = v.values?.[0];
+      if (f.type === "Null" && (!v || v.type !== "String")) {
+        throw new Error(`json: a merge key takes a string, got ${v ? v.type : "a comment"}`);
+      }
+    });
+  }
   if (n.type === "String" && n.string === undefined) n.string = "";
   if (n.type === "Bool" && n.bool === undefined) n.bool = false;
   return n;
