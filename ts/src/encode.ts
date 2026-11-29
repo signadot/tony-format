@@ -100,6 +100,8 @@ function tidyExp(v: string): string {
 
 function floatText(f: number, exp: boolean): string {
   if (!Number.isFinite(f)) throw new TonyError(`${f} has no number syntax`);
+  // -0 is a float of its own (docs/ir.md writes it "-0"), and String drops its sign.
+  if (Object.is(f, -0)) return exp ? "-0e0" : "-0.0";
   if (exp) return tidyExp(f.toExponential());
   if (f === 0) return "0.0";
   let v = String(f);
