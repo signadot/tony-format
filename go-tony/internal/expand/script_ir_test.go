@@ -1,4 +1,4 @@
-package eval
+package expand
 
 import (
 	"strings"
@@ -21,7 +21,7 @@ func TestScriptIRNodesPreserveTags(t *testing.T) {
 		t.Fatalf("compile failed: %v", err)
 	}
 
-	res, err := expr.Run(prg, Env{})
+	res, err := expr.Run(prg, map[string]any{})
 	if err != nil {
 		t.Fatalf("run failed: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestScriptIRNodesPreserveComments(t *testing.T) {
 		t.Fatalf("compile failed: %v", err)
 	}
 
-	res, err := expr.Run(prg, Env{})
+	res, err := expr.Run(prg, map[string]any{})
 	if err != nil {
 		t.Fatalf("run failed: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestScriptIRNodesArrayOperations(t *testing.T) {
 		t.Fatalf("compile failed: %v", err)
 	}
 
-	res, err := expr.Run(prg, Env{})
+	res, err := expr.Run(prg, map[string]any{})
 	if err != nil {
 		t.Fatalf("run failed: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestScriptIRNodesDirectAccess(t *testing.T) {
 				t.Fatalf("compile failed: %v", err)
 			}
 
-			res, err := expr.Run(prg, Env{})
+			res, err := expr.Run(prg, map[string]any{})
 			if err != nil {
 				t.Fatalf("run failed: %v", err)
 			}
@@ -188,13 +188,13 @@ func TestExpandIRRawEnvRef(t *testing.T) {
 	tests := []struct {
 		name     string
 		node     *ir.Node
-		env      Env
+		env      map[string]any
 		expected *ir.Node
 	}{
 		{
 			name: "raw env ref to IR node preserves tag",
 			node: ir.FromString(".[var]"),
-			env: Env{
+			env: map[string]any{
 				"var": ir.FromString("value").WithTag("!mytag"),
 			},
 			expected: func() *ir.Node {
@@ -205,7 +205,7 @@ func TestExpandIRRawEnvRef(t *testing.T) {
 		{
 			name: "raw env ref to IR node preserves comments",
 			node: ir.FromString(".[var]"),
-			env: Env{
+			env: map[string]any{
 				"var": func() *ir.Node {
 					n := ir.FromString("value")
 					n.Comment = &ir.Node{
@@ -229,7 +229,7 @@ func TestExpandIRRawEnvRef(t *testing.T) {
 		{
 			name: "raw env ref to array of IR nodes",
 			node: ir.FromString(".[var]"),
-			env: Env{
+			env: map[string]any{
 				"var": ir.FromSlice([]*ir.Node{
 					ir.FromString("first").WithTag("!tag1"),
 					ir.FromString("second").WithTag("!tag2"),
@@ -290,7 +290,7 @@ func TestExpandIRRawEnvRefParentRelationships(t *testing.T) {
 	parent.Values[0].ParentIndex = 0
 	parent.Values[0].ParentField = "child"
 
-	env := Env{
+	env := map[string]any{
 		"var": ir.FromString("value").WithTag("!mytag"),
 	}
 
@@ -318,7 +318,7 @@ func TestExpandIRRawEnvRefParentRelationships(t *testing.T) {
 	parent2.Values[0].ParentIndex = 0
 	parent2.Values[0].ParentField = "items"
 
-	env2 := Env{
+	env2 := map[string]any{
 		"var": ir.FromSlice([]*ir.Node{
 			ir.FromString("first"),
 			ir.FromString("second"),
@@ -466,7 +466,7 @@ func TestExpandIRRawEnvRefWithMaps(t *testing.T) {
 			parent.Values[0].ParentIndex = 0
 			parent.Values[0].ParentField = "child"
 
-			env := Env{
+			env := map[string]any{
 				"var": tt.envVar,
 			}
 

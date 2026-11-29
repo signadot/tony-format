@@ -1,0 +1,5 @@
+# Written by `npm run build`: the module, and the wasm_exec.js of the Go that built it,
+# which has to match it.
+/tony.wasm
+/wasm_exec.js
+/node_modules/

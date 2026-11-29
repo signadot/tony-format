@@ -3,6 +3,7 @@ package ir
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 )
 
 type irBase struct {
@@ -70,6 +71,12 @@ func (y *Node) UnmarshalJSON(d []byte) error {
 	y.Int64 = tmp.Int64
 	y.Float64 = tmp.Float64
 	y.Tag = tmp.Tag
+	// A line comment belongs to the node it annotates, as the parser and Clone have
+	// it. Left unset, the encoder followed its nil Parent and panicked writing a
+	// document whose last value had one (y0negsbdh12krhva1dng).
+	if y.Comment != nil {
+		y.Comment.Parent = y
+	}
 
 	switch y.Type {
 	case ObjectType:
@@ -87,7 +94,7 @@ func (y *Node) UnmarshalJSON(d []byte) error {
 		for i, f := range y.Fields {
 			f.Parent = y
 			f.ParentIndex = i
-			f.ParentField = f.String
+			f.ParentField = fieldKey(f)
 			// A null key is a string key. The normalization is the point of this
 			// branch, and the line which used to follow the switch -- fType =
 			// &f.Type -- put the raw type back, so the one shape it exists to
@@ -112,7 +119,7 @@ func (y *Node) UnmarshalJSON(d []byte) error {
 		for i, v := range y.Values {
 			v.Parent = y
 			v.ParentIndex = i
-			v.ParentField = y.Fields[i].String
+			v.ParentField = y.Fields[i].ParentField
 			if v.Type == CommentType && len(v.Values) != 1 {
 				return fmt.Errorf("malformed head comment with %d values", len(v.Values))
 			}
@@ -143,4 +150,13 @@ func (y *Node) UnmarshalJSON(d []byte) error {
 		}
 	}
 	return nil
+}
+
+// fieldKey is the key a field names, as the parser and Clone write it into
+// ParentField: a string key's text, an int key's decimal.
+func fieldKey(f *Node) string {
+	if f.Type == NumberType && f.Int64 != nil {
+		return strconv.FormatInt(*f.Int64, 10)
+	}
+	return f.String
 }
