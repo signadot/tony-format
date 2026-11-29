@@ -488,9 +488,21 @@ suite("parse", (t, c) => {
 });
 
 suite("refuse", (t, c) => {
-  const [n, err] = attempt(() => tony.parse(c.files.get("in.tony")));
-  if (err === null) t.fatal(`accepted ${q(c.files.get("in.tony"))} as\n${mustString(t, n)}`);
-  checkError(t, err, c.files.get("error"));
+  // An in.json is refused read as IR. The module reads IR wherever it takes a node,
+  // so encoding it is reading it: the error is go-tony's IR JSON reader's.
+  if (c.files.has("in.json")) {
+    const src = c.files.get("in.json");
+    const [out, err] = attempt(() => tony.encode(irFromJSON(src), { comments: true }));
+    if (err === null) t.fatal(`accepted ${src} as IR, written\n${out}`);
+    checkError(t, err, c.files.get("error"));
+    return;
+  }
+  // An in.tony is refused read with comments dropped and read with them kept.
+  for (const comments of [false, true]) {
+    const [n, err] = attempt(() => tony.parse(c.files.get("in.tony"), { comments }));
+    if (err === null) t.fatal(`accepted ${q(c.files.get("in.tony"))} (comments kept: ${comments}) as\n${mustString(t, n)}`);
+    checkError(t, err, c.files.get("error"));
+  }
 });
 
 suite("comments", (t, c) => {
