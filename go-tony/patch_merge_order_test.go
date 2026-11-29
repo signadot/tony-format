@@ -78,6 +78,21 @@ func TestPatchKeepsMergeKeyOrder(t *testing.T) {
 			}
 		})
 	}
+
+	// A patch without a merge key leaves the document's where it was: it used to
+	// drop them all, `{}` included (q7v6btbwh12kr83q1dng).
+	for _, patch := range []string{"{}", "z: 3\n", "b: 2\n"} {
+		t.Run("the document's, patched by "+strings.TrimSpace(patch), func(t *testing.T) {
+			got, err := tony.Patch(parseDoc(t, plain, false), parseDoc(t, patch, false))
+			if err != nil {
+				t.Fatal(err)
+			}
+			order := fieldOrder(t, got)
+			if !strings.Contains(strings.Join(order, ","), "a,<<") {
+				t.Fatalf("key order is %v, want the merge key after a", order)
+			}
+		})
+	}
 }
 
 func mustPatch(t *testing.T, patch *ir.Node, opts ...mergeop.PatchOpt) *ir.Node {

@@ -627,7 +627,11 @@ func objPatchYWith(doc, patch *ir.Node, ctx *mergeop.OpContext) (*ir.Node, error
 			dstMap[k] = ppv
 		}
 	}
-	if len(merges) == 0 {
+	// Only when neither side has a merge key is the result its named fields
+	// alone. This read len(merges) alone, so a patch without a merge key
+	// dropped every merge key of the document it patched, `{}` included
+	// (q7v6btbwh12kr83q1dng).
+	if len(merges) == 0 && len(docMerges) == 0 {
 		if sparseArray(patch) || (doc.Type == ir.ObjectType && sparseArray(doc)) {
 			return sparseResult(dstMap, mergedTag(doc, patch))
 		}
