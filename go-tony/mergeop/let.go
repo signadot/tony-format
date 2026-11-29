@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/signadot/tony-format/go-tony/debug"
-	"github.com/signadot/tony-format/go-tony/eval"
+	"github.com/signadot/tony-format/go-tony/internal/expand"
 	"github.com/signadot/tony-format/go-tony/ir"
 	"github.com/signadot/tony-format/go-tony/libdiff"
 )
@@ -237,7 +237,7 @@ func (l letOp) expandScoped(n *ir.Node, env map[string]any) (*ir.Node, error) {
 		if _, bound := env[name]; !bound {
 			return n.Clone(), nil // an inner let's to bind, or nobody's
 		}
-		return eval.ExpandIR(n.Clone(), env)
+		return expand.ExpandIR(n.Clone(), env)
 	}
 	// A nested let: its bindings are evaluated here, in the enclosing scope, and its
 	// body is evaluated with the names it rebinds taken OUT of scope. Without that
@@ -296,7 +296,7 @@ func (l letOp) expandScoped(n *ir.Node, env map[string]any) (*ir.Node, error) {
 		}
 		return ir.FromSlice(res).WithTag(n.Tag), nil
 	default:
-		return eval.ExpandIR(n.Clone(), env)
+		return expand.ExpandIR(n.Clone(), env)
 	}
 }
 
@@ -307,7 +307,7 @@ func refName(n *ir.Node) string {
 	if n == nil || n.Type != ir.StringType {
 		return ""
 	}
-	return eval.GetRaw(n.String)
+	return expand.GetRaw(n.String)
 }
 
 // unresolvedRefs is refNames spelled the way a pattern writes them, for an error.
@@ -380,9 +380,9 @@ func alsoBound(bound, more map[string]bool) map[string]bool {
 	return res
 }
 
-// buildEnv creates an eval.Env from the let bindings
-func (l letOp) buildEnv() eval.Env {
-	env := make(eval.Env)
+// buildEnv is the environment the let bindings make
+func (l letOp) buildEnv() map[string]any {
+	env := make(map[string]any)
 	for varName, varValue := range l.bindings {
 		env[varName] = varValue
 	}

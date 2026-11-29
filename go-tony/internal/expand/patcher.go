@@ -1,4 +1,4 @@
-package eval
+package expand
 
 import (
 	"github.com/expr-lang/expr/ast"

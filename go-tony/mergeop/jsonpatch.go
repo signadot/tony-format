@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/signadot/tony-format/go-tony/debug"
-	"github.com/signadot/tony-format/go-tony/eval"
+	"github.com/signadot/tony-format/go-tony/internal/expand"
 	"github.com/signadot/tony-format/go-tony/ir"
 	"github.com/signadot/tony-format/go-tony/libdiff"
 	"github.com/signadot/tony-format/go-tony/parse"
@@ -30,7 +30,7 @@ func (s jPatchSymbol) Instance(child *ir.Node, args []string) (Op, error) {
 	if len(args) != 0 {
 		return nil, fmt.Errorf("%s op has no args, got %v", s, args)
 	}
-	d, err := eval.MarshalJSON(child)
+	d, err := expand.MarshalJSON(child)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (jp jPatchOp) Patch(doc *ir.Node, ctx *OpContext, mf MatchFunc, pf PatchFun
 	if debug.Op() {
 		debug.Logf("jsonpatch op called on %s\n", doc.Path())
 	}
-	d, err := eval.MarshalJSON(doc)
+	d, err := expand.MarshalJSON(doc)
 	if err != nil {
 		return nil, err
 	}

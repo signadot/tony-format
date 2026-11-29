@@ -1,4 +1,4 @@
-package eval
+package expand
 
 import (
 	"testing"
@@ -58,9 +58,9 @@ func TestDefCallPatcher(t *testing.T) {
 			opts := &EvalOptions{
 				ParameterizedDefs: map[string]bool{tt.parameterizedDef: true},
 			}
-			result, err := evalWithOptions(tt.expr, tt.env, opts)
+			result, err := EvalWithOptions(tt.expr, tt.env, opts)
 			if err != nil {
-				t.Fatalf("evalWithOptions error: %v", err)
+				t.Fatalf("EvalWithOptions error: %v", err)
 			}
 
 			// Check the result

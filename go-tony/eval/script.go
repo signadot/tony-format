@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/signadot/tony-format/go-tony/debug"
+	"github.com/signadot/tony-format/go-tony/internal/expand"
 	"github.com/signadot/tony-format/go-tony/ir"
 	"github.com/signadot/tony-format/go-tony/parse"
 )
@@ -69,8 +70,8 @@ func (p scriptOp) Eval(doc *ir.Node, env Env, ef EvalFunc) (*ir.Node, error) {
 	if err := ExpandEnv(doc, env); err != nil {
 		return nil, err
 	}
-	// Through evalWithOptions, so a plain path is as strict here as anywhere.
-	res, err := evalWithOptions(doc.String, env, (*EvalOptions)(nil).at(doc))
+	// Through expand.EvalWithOptions, so a plain path is as strict here as anywhere.
+	res, err := expand.EvalWithOptions(doc.String, env, &expand.EvalOptions{Node: doc})
 	if err != nil {
 		return nil, err
 	}

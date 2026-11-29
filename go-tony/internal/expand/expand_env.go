@@ -1,4 +1,4 @@
-package eval
+package expand
 
 import (
 	"bytes"
@@ -23,41 +23,22 @@ import (
 	"github.com/expr-lang/expr/vm"
 )
 
-// EvalOptions configures expression evaluation behavior.
+// EvalOptions is eval.EvalOptions, which documents its fields. eval converts its
+// own to this one, so the two must keep the same fields in the same order: if they
+// part, eval no longer compiles.
 type EvalOptions struct {
-	// ParameterizedDefs is the set of definition names that have parameters.
-	// When an identifier matches one of these names, it gets transformed to
-	// a zero-arg function call. This allows .[array] to automatically call
-	// array() to get the base definition when array is defined as array(t).
 	ParameterizedDefs map[string]bool
-
-	// Node is the current node being evaluated. When set, script functions
-	// like getpath(), whereami(), listpath(), and getenv() become available
-	// in .[...] expressions. The node's Root() is used to resolve paths.
-	Node *ir.Node
-
-	// DisableBuiltins names functions an expression may not call, expr-lang's
-	// builtins and this package's alike. An embedder that expands a string more
-	// than once and needs the same text each time disables now()
-	// (xxn12a3gh12krfg8x5n0).
-	DisableBuiltins []string
-
-	// Composite says how an object or a list is written into a string: its JSON,
-	// which is the default; its tony; or not at all.
-	Composite CompositeForm
+	Node              *ir.Node
+	DisableBuiltins   []string
+	Composite         CompositeForm
 }
 
-// CompositeForm is how an object or a list is written into a string
-// (EvalOptions.Composite). A string that is one .[...] is not written into
-// anything, and keeps its value whatever this says.
+// CompositeForm is eval.CompositeForm, which documents it and its values.
 type CompositeForm int
 
 const (
-	// CompositeJSON writes a composite as its JSON.
 	CompositeJSON CompositeForm = iota
-	// CompositeTony writes a composite as its tony, on one line: {x: 1}, [1 2].
 	CompositeTony
-	// CompositeRefuse writes no composite: the expansion is an error.
 	CompositeRefuse
 )
 
@@ -72,10 +53,10 @@ func (opts *EvalOptions) at(node *ir.Node) *EvalOptions {
 	return &at
 }
 
-// evalWithOptions compiles and runs an expression under opts. An expression that is a
+// EvalWithOptions compiles and runs an expression under opts. An expression that is a
 // plain path is first looked up strictly (strict.go), so an absent name or field is
 // an error rather than a null.
-func evalWithOptions(input string, env Env, opts *EvalOptions) (any, error) {
+func EvalWithOptions(input string, env map[string]any, opts *EvalOptions) (any, error) {
 	program, path, err := compile(input, env, opts)
 	if err != nil {
 		return nil, err
@@ -96,7 +77,7 @@ func evalWithOptions(input string, env Env, opts *EvalOptions) (any, error) {
 // (patchTree) -- need none. The rewrite takes the script funcs too, since without
 // them it answered no whereami() or getpath() at all under a schema's options
 // (addsgv1yh12kszdxmdn0).
-func compile(input string, env Env, opts *EvalOptions) (*vm.Program, []pathStep, error) {
+func compile(input string, env map[string]any, opts *EvalOptions) (*vm.Program, []pathStep, error) {
 	compileOpts := baseOpts()
 	var refused *refusing
 	var defs map[string]bool
@@ -159,7 +140,7 @@ func compile(input string, env Env, opts *EvalOptions) (*vm.Program, []pathStep,
 	return program, path, err
 }
 
-func ExpandEnv(node *ir.Node, env Env) error {
+func ExpandEnv(node *ir.Node, env map[string]any) error {
 	// Once: the block was here twice, so a comment whose expansion held $[...] was
 	// expanded again (addsgv1yh12kszdxmdn0).
 	if node.Comment != nil {
@@ -207,9 +188,9 @@ func ExpandEnv(node *ir.Node, env Env) error {
 			return nil
 		}
 		// The node itself, so whereami() answers its path; getpath() goes to the root
-		// on its own. Through evalWithOptions, so a plain path is as strict here as
+		// on its own. Through EvalWithOptions, so a plain path is as strict here as
 		// in a string or under ExpandIR.
-		val, err := evalWithOptions(raw, env, (*EvalOptions)(nil).at(node))
+		val, err := EvalWithOptions(raw, env, (*EvalOptions)(nil).at(node))
 		if err != nil {
 			return fmt.Errorf("error evaluating %q: %w", raw, err)
 		}
@@ -229,12 +210,7 @@ func ExpandEnv(node *ir.Node, env Env) error {
 	return nil
 }
 
-// GetRaw answers the expression of a reference: v is .[ then an expression closed by
-// its last character, and the answer is that expression as the evaluator gets it,
-// escapes undone, the same text a $[...] in a string gives it. Anything else is
-// not a reference, ".[a] and .[b]" included, and answers "" (8e7xghg3h12krsd5x5n0).
-// A newline at the end is a block scalar's, not the author's, and is not counted.
-// Example: GetRaw(".[number]") returns "number".
+// GetRaw is eval.GetRaw, which documents it.
 func GetRaw(v string) string {
 	v = strings.TrimRight(v, "\n")
 	if !strings.HasPrefix(v, ".[") {
@@ -278,9 +254,7 @@ func retagRef(repl *ir.Node, tag string) *ir.Node {
 	return repl
 }
 
-// ExpandIRWithOptions expands an IR node with optional evaluation options.
-// This is the main entry point for schema evaluation where parameterized
-// definition auto-calling is needed.
+// ExpandIRWithOptions is eval.ExpandIRWithOptions.
 func ExpandIRWithOptions(node *ir.Node, env map[string]any, opts *EvalOptions) (*ir.Node, error) {
 	// Each node is expanded under the options with itself as the position, for the
 	// script funcs (whereami, getpath, etc.).
@@ -319,7 +293,7 @@ func ExpandIRWithOptions(node *ir.Node, env map[string]any, opts *EvalOptions) (
 		// Check for raw env refs (.[var]) - these should replace the node, not just expand the string
 		raw := getRaw(node.String)
 		if raw != "" {
-			val, err := evalWithOptions(raw, env, nodeOpts)
+			val, err := EvalWithOptions(raw, env, nodeOpts)
 			if err != nil {
 				return nil, fmt.Errorf("error evaluating %q: %w", raw, err)
 			}
@@ -390,12 +364,12 @@ func ExpandIRWithOptions(node *ir.Node, env map[string]any, opts *EvalOptions) (
 	return nil, nil
 }
 
-func ExpandLineComment(node *ir.Node, env Env) error {
+func ExpandLineComment(node *ir.Node, env map[string]any) error {
 	return expandLineComment(node, env, nil)
 }
 
 // expandLineComment expands the expressions in node's line comment under opts.
-func expandLineComment(node *ir.Node, env Env, opts *EvalOptions) error {
+func expandLineComment(node *ir.Node, env map[string]any, opts *EvalOptions) error {
 	if node.Comment == nil {
 		return nil
 	}
@@ -412,28 +386,12 @@ func expandLineComment(node *ir.Node, env Env, opts *EvalOptions) error {
 	return nil
 }
 
-// ExpandString expands the $[...] expressions in a string. A .[ in a string is text:
-// .[...] is a reference only as a whole value, which ExpandIR replaces with the value
-// (8e7xghg3h12krsd5x5n0).
-//
-// Expressions are evaluated using expr-lang against the provided environment. An
-// expression ends at the ] that closes it: a [ opened inside it is closed by its own ],
-// and a ] in a quoted string closes nothing, so items[5] and m["]"] are written as they
-// are. Within expressions, backslash escaping is supported:
-//   - \] → literal ] (does not close the expression)
-//   - \\ → literal \
-//   - \x → x (for any character x)
-//
-// Outside an expression, $$[ is a literal $[; $$ before anything else is as written.
-//
-// If an expression is not closed with an unescaped ], the text is treated
-// as a literal string rather than an expression.
+// ExpandString is eval.ExpandString, which documents it.
 func ExpandString(v string, env map[string]any) (string, error) {
 	return ExpandStringWithOptions(v, env, nil)
 }
 
-// ExpandStringWithOptions expands the expressions in v as ExpandString does, under opts.
-// A v that is one reference, .[...] and nothing else, answers its value's text.
+// ExpandStringWithOptions is eval.ExpandStringWithOptions.
 func ExpandStringWithOptions(v string, env map[string]any, opts *EvalOptions) (string, error) {
 	if raw := GetRaw(v); raw != "" {
 		text, err := expandOne(strings.TrimSpace(raw), env, opts)
@@ -469,7 +427,7 @@ func ExpandStringWithOptions(v string, env map[string]any, opts *EvalOptions) (s
 
 // expandOne evaluates one expression and writes its value as text.
 func expandOne(key string, env map[string]any, opts *EvalOptions) ([]byte, error) {
-	x, err := evalWithOptions(key, env, opts)
+	x, err := EvalWithOptions(key, env, opts)
 	if err != nil {
 		return nil, fmt.Errorf("error evaluating %q: %w", key, err)
 	}
