@@ -6,7 +6,9 @@ commits: []
 created: "2026-11-29T10:11:05.539651+01:00"
 duplicates: []
 id: hgmxeqa1h12krafc1dng
-labels: []
+labels:
+- bug
+- correctness
 related_issues: []
 status: open
-updated: "2026-11-29T10:11:05.539651+01:00"
+updated: "2026-11-29T10:11:05.73728+01:00"
