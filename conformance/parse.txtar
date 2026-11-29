@@ -9,6 +9,7 @@ encoded.tony is go-tony's normalized form of it. Comments are dropped.
 048-060  a '- ' whose value is on the line below, or tagged (wddn9vfbh12ksq7nwsn0).
 061-064  a block literal with a comment on its opening line, read with comments
          dropped (comments.txtar holds them kept).
+065      a merge key over a block string (hgmxeqa1h12krafc1dng).
 -- 000/in.tony --
 null
 -- 000/ir.json --
@@ -2015,3 +2016,47 @@ k: |
 |-
   ape
   ape
+-- 065/in.tony --
+a:
+  <<: |
+    t
+  b: 1
+-- 065/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "Null"
+        },
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "String",
+          "string": "t\n"
+        },
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ]
+    }
+  ]
+}
+-- 065/encoded.tony --
+a:
+  <<: |
+    t
+  b: 1

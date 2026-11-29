@@ -16,6 +16,8 @@ go-tony's message contains (one per line); only go-tony is held to it.
 040-051  a value where a key goes, and a tagged key (vddn9vfbh12krdv4wsn0).
 052-055  two tags on one node (vndn9vfbh12ksgk6wsn0).
 056-059  a document that is only a tag (vsdn9vfbh12ksnb6wsn0).
+060-063  a merge key over a value which is not a string (hgmxeqa1h12krafc1dng;
+         docs/tony.md, String merge keys).
 -- 000/in.tony --
 a: 1
 a: 2
@@ -231,3 +233,22 @@ unexpected x
 -- 059/in.tony --
 # c
 !t
+-- 060/in.tony --
+a: 1
+<<:
+  m: 1
+-- 060/error --
+a merge key takes a string, got Object
+-- 061/in.tony --
+{<<: [1]}
+-- 061/error --
+a merge key takes a string, got Array
+-- 062/in.tony --
+<<: null
+-- 062/error --
+a merge key takes a string, got Null
+-- 063/in.tony --
+a: 1
+<<: 1
+-- 063/error --
+a merge key takes a string, got Number
