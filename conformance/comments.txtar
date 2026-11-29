@@ -14,9 +14,11 @@ the array's, and after a '- ' is the element's (haw04psch12ksnn2j1n0).
          the IR shapes docs/ir.md gives them.
 018-020  a comment after a field's colon is the line comment of its value, not a
          head comment on it.
-024-028  comments above a key and above its block both go to the next value to
-         begin, as one comment node, never one nested in another
-         (3cdjz00jh12krns4g1n0, gafnhmrsha9xrwqhw5n0).
+024-028  comments above a key and above the first line of its block: never one
+         comment node nested in another (3cdjz00jh12krns4g1n0,
+         gafnhmrsha9xrwqhw5n0). As recorded, 024 puts them on two values, the
+         document and spec's; docs/ir.md says one node holding both lines, on the
+         document. Which is right is open (kwzt2s8hh12kssj41dng).
 029-032  a line comment after a colon, then head comments in the block
          (3cdjz00jh12krns4g1n0).
 033-041  a comment above a list element (8rr738ffh12kr3t8g5n0, haw04psch12ksnn2j1n0).
