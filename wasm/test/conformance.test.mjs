@@ -411,6 +411,12 @@ suite("patch", (t, c) => {
 suite("match", (t, c) => {
   const doc = caseNode(t, c, "doc.tony");
   const pat = caseNode(t, c, "match.tony");
+  if (c.files.has("error")) {
+    const [got, err] = attempt(() => tony.match(doc, pat));
+    if (err === null) t.fatal(`want an error, got ${got}`);
+    checkError(t, err, c.files.get("error"));
+    return;
+  }
   const got = must(t, "match", () => tony.match(doc, pat));
   const want = trimSpace(c.files.get("want")) === "true";
   if (got !== want) t.error(`got ${got} want ${want}`);

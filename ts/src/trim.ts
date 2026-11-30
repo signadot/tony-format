@@ -10,13 +10,18 @@ import { listKPath, type At } from "./kpath.ts";
 // trim answers the part of doc pattern names: the fields it names, the elements
 // it matches, and where an operation names the whole, the whole when it matches.
 export function trim(pattern: Node, doc: Node): Node | undefined {
-  const ctx: Ctx = { comments: false, data: false };
+  return trimIn(pattern, doc, doc);
+}
+
+// trimIn trims doc, a node of the document root, which !get-path(root) reads.
+function trimIn(pattern: Node, doc: Node, root: Node): Node | undefined {
+  const ctx: Ctx = { comments: false, data: false, root };
   const s = splitChild(pattern);
   if (s.op !== "") {
     if (s.op === "at") {
-      if (s.args.length === 1) return trimAt(s.args[0], s.child!, doc);
+      if (s.args.length === 1) return trimAt(s.args[0], s.child!, doc, root);
     } else if (s.op === "all") {
-      return trimAll(s.child!, doc);
+      return trimAll(s.child!, doc, root);
     }
     return matchWith(doc, pattern, ctx) ? clone(doc) : undefined;
   }
@@ -30,7 +35,7 @@ export function trim(pattern: Node, doc: Node): Node | undefined {
         const name = fieldName(k);
         const p = want.get(name);
         if (!p) return;
-        const t = trim(p, doc.values![i]);
+        const t = trimIn(p, doc.values![i], root);
         if (t) kept.set(name, t);
       });
       return setTag(fromMap(kept), doc.tag);
@@ -50,7 +55,7 @@ export function trim(pattern: Node, doc: Node): Node | undefined {
             throw e;
           }
           if (!ok) continue;
-          const t = trim(p, dv[i]);
+          const t = trimIn(p, dv[i], root);
           if (t) res.push(t);
           used[i] = true;
           break;
@@ -63,14 +68,14 @@ export function trim(pattern: Node, doc: Node): Node | undefined {
   }
 }
 
-function trimAll(child: Node, doc: Node): Node | undefined {
+function trimAll(child: Node, doc: Node, root: Node): Node | undefined {
   switch (doc.type) {
     case "Object": {
       const kept = new Map<string, Node>();
       for (let i = 0; i < doc.fields!.length; i++) {
         const k = doc.fields![i];
         if (k.type === "Null") continue;
-        const t = trim(child, doc.values![i]);
+        const t = trimIn(child, doc.values![i], root);
         if (!t) return undefined;
         kept.set(fieldName(k), t);
       }
@@ -79,19 +84,19 @@ function trimAll(child: Node, doc: Node): Node | undefined {
     case "Array": {
       const res: Node[] = [];
       for (const v of doc.values!) {
-        const t = trim(child, v);
+        const t = trimIn(child, v, root);
         if (!t) return undefined;
         res.push(t);
       }
       return setTag(arrayNode(res), doc.tag);
     }
   }
-  return trim(child, doc);
+  return trimIn(child, doc, root);
 }
 
 // trimAt keeps, of doc, the nodes the path names trimmed by child, and the
 // spine of containers leading to them.
-function trimAt(p: string, child: Node, doc: Node): Node | undefined {
+function trimAt(p: string, child: Node, doc: Node, root: Node): Node | undefined {
   let nodes: At[];
   try {
     nodes = listKPath(doc, p);
@@ -108,7 +113,7 @@ function trimAt(p: string, child: Node, doc: Node): Node | undefined {
   }
   const top: Spine = { kids: new Map() };
   for (const a of nodes) {
-    const t = trim(child, a.node);
+    const t = trimIn(child, a.node, root);
     if (!t) return undefined;
     if (a.path.length === 0) return t;
     let s = top;

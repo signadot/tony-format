@@ -6,10 +6,12 @@ import { TonyError } from "./errors.ts";
 import { type Ctx, ops, splitChild, rawEqual, get, fieldName, expandLet, commentOperand, asks, commentLines, headLines, lineLines, sameLines } from "./ops.ts";
 import { listKPath, getKPath, parseKPath, type At } from "./kpath.ts";
 import { keyOf } from "./keyed.ts";
+import { compare } from "./compare.ts";
+import { pathOperand, fetchPath } from "./getpath.ts";
 
 // match answers whether doc matches pattern.
 export function match(doc: Node, pattern: Node): boolean {
-  return matchWith(doc, pattern, { comments: false, data: false });
+  return matchWith(doc, pattern, { comments: false, data: false, root: doc });
 }
 
 // field is the name of the field doc is the value of, which !field matches.
@@ -288,6 +290,15 @@ function matchOp(op: string, args: string[], child: Node, doc: Node, ctx: Ctx, f
     case "raw":
       noArgs();
       return rawEqual(doc, child);
+    case "lt":
+    case "le":
+    case "gt":
+    case "ge":
+      return compare(op, args, child, doc, ctx.root);
+    case "get-path":
+    case "list-path":
+      // The value is matched as a pattern, as go-tony matches it.
+      return matchWith(doc, fetchPath(pathOperand(op, child, args), doc, ctx.root), ctx, field);
   }
   if (ops[op] === "patch") throw new TonyError(`cannot match with !${op} operation`);
   throw new Error(`!${op} is not implemented in a match`);

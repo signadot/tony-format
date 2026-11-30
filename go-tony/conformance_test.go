@@ -142,6 +142,13 @@ func TestConformanceMatch(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			doc, pat := c.node(t, "doc.tony"), c.node(t, "match.tony")
 			got, err := Match(doc, pat)
+			if c.has("error") {
+				if err == nil {
+					t.Fatalf("want an error, got %t", got)
+				}
+				checkError(t, err, c.files["error"])
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

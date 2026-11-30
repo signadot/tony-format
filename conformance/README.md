@@ -28,6 +28,7 @@ for comments, where they are kept and where they go is the point, and in
 | `patch.txtar` | `doc.tony` `patch.tony` `want.tony` | patching doc with patch gives a value equal to want |
 | | `doc.tony` `patch.tony` `error` | patching doc with patch is refused |
 | `match.txtar` | `doc.tony` `match.tony` `want` | matching doc against match answers `want`, `true` or `false` |
+| | `doc.tony` `match.tony` `error` | matching doc against match is refused |
 | `trim.txtar` | `doc.tony` `match.tony` `want.tony` | trimming doc to match gives a value equal to want |
 | `patch-comments.txtar` | `about` `doc.tony` `patch.tony` `want.tony` [`gap`] | patching keeping comments gives a value equal to want, comments included; patching without gives one equal to want's data, holding no comment |
 | | `about` `doc.tony` `patch.tony` `error` | patching is refused, with comments kept or not |

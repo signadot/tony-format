@@ -435,3 +435,281 @@ has no "name" to merge by
 - image: y
   imagePullPolicy: Never
   name: c
+-- 029/doc.tony --
+spec:
+  image: "app:1.4"
+  replicas: 3
+status:
+  replicas: 1
+-- 029/patch.tony --
+status:
+  replicas: !get-path(root) spec.replicas
+-- 029/want.tony --
+spec:
+  image: app:1.4
+  replicas: 3
+status:
+  replicas: 3
+-- 030/doc.tony --
+spec:
+  image: "app:1.4"
+  replicas: 3
+status:
+  replicas: 1
+-- 030/patch.tony --
+status:
+  image: !get-path(root) spec.image
+-- 030/want.tony --
+spec:
+  image: app:1.4
+  replicas: 3
+status:
+  image: app:1.4
+  replicas: 1
+-- 031/doc.tony --
+spec:
+  image: "app:1.4"
+  replicas: 3
+status:
+  replicas: 1
+-- 031/patch.tony --
+brand:
+  new:
+    deep: !get-path(root) spec.image
+-- 031/want.tony --
+brand:
+  new:
+    deep: app:1.4
+spec:
+  image: app:1.4
+  replicas: 3
+status:
+  replicas: 1
+-- 032/doc.tony --
+spec:
+  image: "app:1.4"
+  replicas: 3
+status:
+  replicas: 1
+-- 032/patch.tony --
+spec: !get-path image
+-- 032/want.tony --
+spec: app:1.4
+status:
+  replicas: 1
+-- 033/doc.tony --
+spec:
+  image: "app:1.4"
+  replicas: 3
+status:
+  replicas: 1
+-- 033/patch.tony --
+copy: !get-path(root) spec
+-- 033/want.tony --
+copy:
+  image: app:1.4
+  replicas: 3
+spec:
+  image: app:1.4
+  replicas: 3
+status:
+  replicas: 1
+-- 034/doc.tony --
+v: hello
+xs: [1]
+-- 034/patch.tony --
+xs: [1, !get-path(root) v]
+-- 034/want.tony --
+v: hello
+xs: [
+  1
+  hello
+]
+-- 035/doc.tony --
+a: 1
+b: 0
+-- 035/patch.tony --
+a: 5
+b: !get-path(root) a
+-- 035/want.tony --
+a: 5
+b: 1
+-- 036/doc.tony --
+v: 7
+xs:
+- a: 1
+- a: 2
+-- 036/patch.tony --
+xs: !all
+  a: !get-path(root) v
+-- 036/want.tony --
+v: 7
+xs:
+- a: 7
+- a: 7
+-- 037/doc.tony --
+spec:
+  image: "app:1.4"
+-- 037/patch.tony --
+!let {let: [{img: !get-path(root) spec.image}], in: {main: {image: .[img]}, side: {image: .[img]}}}
+-- 037/want.tony --
+{
+  main: {
+    image: app:1.4
+  }
+  side: {
+    image: app:1.4
+  }
+  spec: {
+    image: app:1.4
+  }
+}
+-- 038/doc.tony --
+containers:
+- image: a
+- image: b
+one:
+  image: c
+-- 038/patch.tony --
+all: !list-path(root) "containers[*].image"
+-- 038/want.tony --
+all:
+- a
+- b
+containers:
+- image: a
+- image: b
+one:
+  image: c
+-- 039/doc.tony --
+containers:
+- image: a
+- image: b
+one:
+  image: c
+-- 039/patch.tony --
+all: !list-path(root) one.image
+-- 039/want.tony --
+all:
+- c
+containers:
+- image: a
+- image: b
+one:
+  image: c
+-- 040/doc.tony --
+containers:
+- image: a
+- image: b
+one:
+  image: c
+-- 040/patch.tony --
+all: !list-path(root) "nope[*]"
+-- 040/want.tony --
+all: []
+containers:
+- image: a
+- image: b
+one:
+  image: c
+-- 041/doc.tony --
+a:
+  b: 1
+x: 0
+-- 041/patch.tony --
+x: !get-path(root) nope.here
+-- 041/error --
+the path names nothing in the document
+-- 042/doc.tony --
+a:
+  b: 1
+x: 0
+-- 042/patch.tony --
+x: !get-path(root) "a[*]"
+-- 042/error --
+names a set of nodes rather than one; list-path answers a list
+-- 043/doc.tony --
+a:
+  b: 1
+-- 043/patch.tony --
+a: !quote null
+-- 043/want.tony --
+a: |
+  b: 1
+-- 044/doc.tony --
+a:
+  b:
+    c: [1, 2]
+    d: x
+-- 044/patch.tony --
+a: !quote null
+-- 044/want.tony --
+a: |
+  b:
+    c: [
+      1
+      2
+    ]
+    d: x
+-- 045/doc.tony --
+a: 3
+-- 045/patch.tony --
+a: !quote null
+-- 045/want.tony --
+a: |
+  3
+-- 046/doc.tony --
+a: hi
+-- 046/patch.tony --
+a: !quote null
+-- 046/want.tony --
+a: hi
+-- 047/doc.tony --
+x: 1
+-- 047/patch.tony --
+a: !quote null
+-- 047/want.tony --
+a: |
+  null
+x: 1
+-- 048/doc.tony --
+a: "b: 1\nc: [1, 2]\n"
+-- 048/patch.tony --
+a: !unquote null
+-- 048/want.tony --
+a:
+  b: 1
+  c: [
+    1
+    2
+  ]
+-- 049/doc.tony --
+a: '"x"'
+-- 049/patch.tony --
+a: !unquote null
+-- 049/want.tony --
+a: x
+-- 050/doc.tony --
+a: 3
+-- 050/patch.tony --
+a: !unquote null
+-- 050/error --
+unquote requires a string, got Number
+-- 051/doc.tony --
+a: ""
+-- 051/patch.tony --
+a: !unquote null
+-- 051/error --
+unquote: empty input
+-- 052/doc.tony --
+a: "{b:"
+-- 052/patch.tony --
+a: !unquote null
+-- 052/error --
+imbalanced document: empty document
+-- 053/doc.tony --
+a: 1
+-- 053/patch.tony --
+a: !quote(x) 5
+-- 053/error --
+quote op expects no args

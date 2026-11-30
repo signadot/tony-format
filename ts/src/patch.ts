@@ -42,6 +42,7 @@ import { matchWith, byteOrder } from "./match.ts";
 import { keyOf } from "./keyed.ts";
 import { encode } from "./encode.ts";
 import { parse } from "./parse.ts";
+import { pathOperand, fetchPath } from "./getpath.ts";
 
 export interface PatchOptions {
   // keep comments: the patch's where it has them, else the document's
@@ -54,7 +55,7 @@ export interface PatchOptions {
 // patch answers doc patched by p, or undefined where the patch deletes the
 // whole document. Neither argument is changed.
 export function patch(doc: Node, p: Node, opts: PatchOptions = {}): Node | undefined {
-  const ctx: Ctx = { comments: !!opts.comments, pipe: opts.pipe, data: false };
+  const ctx: Ctx = { comments: !!opts.comments, pipe: opts.pipe, data: false, root: doc };
   return answer(clone(doc), p, ctx);
 }
 
@@ -429,6 +430,22 @@ function patchOp(s: Split, doc: Node, ctx: Ctx, field: string | undefined): Node
       let t = res.tag;
       for (const l of tagLabels("!" + args[0])) t = tagRemove(t, l.head);
       return setTag(res, t);
+    }
+    case "get-path":
+    case "list-path":
+      // The value is what results; it is not applied as a patch.
+      return fetchPath(pathOperand(op, child, args), doc, ctx.root);
+    case "quote":
+      if (args.length) throw new TonyError(`quote op expects no args, got [${args.join(" ")}]`);
+      // A string is already its text; anything else is written as Tony.
+      if (doc.type === "String") return doc;
+      return stringNode(encode(stripComments(clone(doc))));
+    case "unquote": {
+      if (args.length) throw new TonyError(`unquote op expects no args, got [${args.join(" ")}]`);
+      if (doc.type !== "String") throw new TonyError(`unquote requires a string, got ${doc.type}`);
+      const res = parse(doc.string!);
+      if (!res) throw new TonyError("unquote: empty input");
+      return res;
     }
     case "retag": {
       nargs(2);

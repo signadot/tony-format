@@ -3,7 +3,7 @@
 [`ts/`](https://github.com/signadot/tony-format/tree/main/ts) is an
 implementation of Tony written in TypeScript. It reads and writes Tony, and
 patches, matches, trims and diffs it, keeping comments or dropping them. It has
-no runtime dependencies: built, it is about 160 KB of JavaScript, 37 KB
+no runtime dependencies: built, it is about 170 KB of JavaScript, 41 KB
 gzipped, and every call is synchronous.
 
 It is held to the [conformance corpus](#the-conformance-corpus), the cases
@@ -74,15 +74,18 @@ answering its output.
 Each of these throws an `Error` naming what is not implemented, rather than
 answering something else:
 
-- in a match: `!lt`, `!le`, `!gt`, `!ge`, `!ir`, `!get-path` and `!list-path`;
-- in a patch: `!get-path`, `!nullify`, `!quote`, `!unquote` and `!json-patch`;
+- in a match: `!ir`;
+- in a patch: `!nullify` and `!json-patch`;
 - in `!let`: a `.[...]` reference holding an expression rather than a name, and
   `$[...]` interpolation in a string.
 
-Two more are refused as documents or patterns Tony does not accept:
+Three more are refused as documents or patterns Tony does not accept:
 
 - a regular expression using what RE2 has and JavaScript does not -- `\A`, `\z`,
   `\p{...}`, `[[:alpha:]]` and the `U` flag -- is refused with a `TonyError`;
+- the scale of a comparison, as in `!ge(0.8)`, is read as decimal text or a
+  fraction `a/b`; go-tony also reads a base prefix (`0x10`), a hexadecimal
+  float (`0x1p-2`) and `_` between digits, which are refused with a `TonyError`;
 - `parse` reads one document, so a `---` stream is refused.
 
 ## Where it differs from go-tony
