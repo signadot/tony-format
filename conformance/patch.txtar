@@ -739,3 +739,354 @@ a: 1
 a: !nullify(x) null
 -- 057/error --
 nullify op has no args
+-- 058/doc.tony --
+a:
+  b: 1
+-- 058/patch.tony --
+a: !json-patch
+- {op: add, path: /c, value: 2}
+-- 058/want.tony --
+a: {
+  b: 1
+  c: 2
+}
+-- 059/doc.tony --
+a:
+  b: 1
+-- 059/patch.tony --
+a: !json-patch
+- {op: remove, path: /b}
+-- 059/want.tony --
+a: {}
+-- 060/doc.tony --
+a:
+  b: 1
+-- 060/patch.tony --
+a: !json-patch
+- {op: replace, path: /b, value: [1, 2]}
+-- 060/want.tony --
+a: {
+  b: [
+    1
+    2
+  ]
+}
+-- 061/doc.tony --
+a:
+  b: 1
+-- 061/patch.tony --
+a: !json-patch
+- {op: replace, path: /z, value: 3}
+-- 061/want.tony --
+a: {
+  b: 1
+  z: 3
+}
+-- 062/doc.tony --
+a:
+  b: 1
+-- 062/patch.tony --
+a: !json-patch
+- {op: remove, path: /z}
+-- 062/error --
+Unable to remove nonexistent key
+-- 063/doc.tony --
+a:
+  b: 1
+  c: {d: 2}
+-- 063/patch.tony --
+a: !json-patch
+- {op: move, from: /c/d, path: /e}
+-- 063/want.tony --
+a: {
+  b: 1
+  c: {}
+  e: 2
+}
+-- 064/doc.tony --
+a:
+  b: 1
+  c: {d: 2}
+-- 064/patch.tony --
+a: !json-patch
+- {op: copy, from: /c, path: /e}
+-- 064/want.tony --
+a: {
+  b: 1
+  c: {
+    d: 2
+  }
+  e: {
+    d: 2
+  }
+}
+-- 065/doc.tony --
+a:
+  b: 1
+-- 065/patch.tony --
+a: !json-patch
+- {op: test, path: /b, value: 1}
+- {op: add, path: /ok, value: true}
+-- 065/want.tony --
+a: {
+  b: 1
+  ok: true
+}
+-- 066/doc.tony --
+a:
+  b: 1
+-- 066/patch.tony --
+a: !json-patch
+- {op: test, path: /b, value: 2}
+-- 066/error --
+testing value /b failed
+-- 067/doc.tony --
+a:
+  b: 1.0
+-- 067/patch.tony --
+a: !json-patch
+- {op: test, path: /b, value: 1}
+-- 067/want.tony --
+a: {
+  b: 1
+}
+-- 068/doc.tony --
+a:
+  b: null
+-- 068/patch.tony --
+a: !json-patch
+- {op: test, path: /b, value: {}}
+-- 068/error --
+testing value /b failed
+-- 069/doc.tony --
+a: [1, 2, 3]
+-- 069/patch.tony --
+a: !json-patch
+- {op: add, path: /1, value: x}
+- {op: add, path: /-, value: y}
+- {op: remove, path: /-1}
+- {op: add, path: /-1, value: z}
+-- 069/want.tony --
+a: [
+  1
+  x
+  2
+  3
+  z
+]
+-- 070/doc.tony --
+a: [1, 2, 3]
+-- 070/patch.tony --
+a: !json-patch
+- {op: add, path: /5, value: x}
+-- 070/error --
+Unable to access invalid index: 5
+-- 071/doc.tony --
+a: [1, 2, 3]
+-- 071/patch.tony --
+a: !json-patch
+- {op: remove, path: /01}
+-- 071/want.tony --
+a: [
+  1
+  3
+]
+-- 072/doc.tony --
+a:
+  "x/y": 1
+  "m~n": 2
+-- 072/patch.tony --
+a: !json-patch
+- {op: remove, path: /x~1y}
+- {op: replace, path: /m~0n, value: 3}
+-- 072/want.tony --
+a: {
+  m~n: 3
+}
+-- 073/doc.tony --
+a:
+  b: 1
+-- 073/patch.tony --
+a: !json-patch
+- {op: add, path: /x/y, value: 2}
+-- 073/error --
+doc is missing path
+-- 074/doc.tony --
+a:
+  b: 1
+-- 074/patch.tony --
+a: !json-patch
+- {op: frob, path: /b}
+-- 074/error --
+Unexpected kind: frob
+-- 075/doc.tony --
+a:
+  b: 1
+-- 075/patch.tony --
+a: !json-patch
+- {op: add, value: 2}
+-- 075/error --
+add operation failed to decode path
+-- 076/doc.tony --
+a:
+  b: 1
+-- 076/patch.tony --
+a: !json-patch
+- {op: add, path: "", value: 2}
+-- 076/error --
+doc is missing path
+-- 077/doc.tony --
+a:
+  b: 1
+-- 077/patch.tony --
+a: !json-patch
+- {op: add, path: /, value: 2}
+-- 077/want.tony --
+a: {
+  "": 2
+  b: 1
+}
+-- 078/doc.tony --
+a: 3
+-- 078/patch.tony --
+a: !json-patch
+- {op: add, path: /c, value: 2}
+-- 078/error --
+cannot unmarshal number
+-- 079/doc.tony --
+a:
+  b: !t 1
+  c: 1.5
+  d: 3.0
+-- 079/patch.tony --
+a: !json-patch
+- {op: add, path: /e, value: !u 2}
+-- 079/want.tony --
+a: {
+  b: 1
+  c: 1.5
+  d: 3
+  e: 2
+}
+-- 080/doc.tony --
+a:
+  b: 1
+-- 080/patch.tony --
+a: !json-patch {op: add, path: /c, value: 2}
+-- 080/error --
+cannot unmarshal object
+-- 081/doc.tony --
+a:
+  b: 1
+-- 081/patch.tony --
+a: !json-patch(x)
+- {op: add, path: /c, value: 2}
+-- 081/error --
+json-patch op has no args
+-- 082/doc.tony --
+a:
+  b: 1
+-- 082/patch.tony --
+a: !json-patch
+- {op: add, path: /c}
+-- 082/want.tony --
+a: {
+  b: 1
+  c: null
+}
+-- 083/doc.tony --
+a:
+  b: [1, {c: 2}]
+-- 083/patch.tony --
+a: !json-patch
+- {op: replace, path: /b/1/c, value: 9}
+- {op: test, path: /b, value: [1, {c: 9}]}
+-- 083/want.tony --
+a: {
+  b: [
+    1
+    {
+      c: 9
+    }
+  ]
+}
+-- 084/doc.tony --
+a:
+  b: 1
+-- 084/patch.tony --
+a: !json-patch []
+-- 084/want.tony --
+a: {
+  b: 1
+}
+-- 085/doc.tony --
+a: [1, 2]
+-- 085/patch.tony --
+a: !json-patch
+- {op: replace, path: /2, value: 9}
+-- 085/error --
+doc is missing key
+-- 086/doc.tony --
+a: null
+-- 086/patch.tony --
+a: !json-patch []
+-- 086/want.tony --
+a: null
+-- 087/doc.tony --
+a: [1, null]
+-- 087/patch.tony --
+a: !json-patch
+- {op: test, path: /1, value: null}
+-- 087/want.tony --
+a: [
+  1
+  null
+]
+-- 088/doc.tony --
+a: {b: [1]}
+-- 088/patch.tony --
+a: !json-patch
+- {op: test, path: /b, value: [1]}
+- {op: test, path: /c, value: null}
+-- 088/want.tony --
+a: {
+  b: [
+    1
+  ]
+}
+-- 089/doc.tony --
+a: {b: 1}
+-- 089/patch.tony --
+a: !json-patch
+- {op: add, path: /c, value: 1e-7}
+- {op: add, path: /d, value: 1e21}
+-- 089/want.tony --
+a: {
+  b: 1
+  c: 1e-7
+  d: 1e21
+}
+-- 090/doc.tony --
+x: 1
+-- 090/patch.tony --
+a: !json-patch
+- {op: add, path: /c, value: 2}
+-- 090/error --
+does not apply
+-- 091/doc.tony --
+a: {b: 1}
+-- 091/patch.tony --
+a: !json-patch
+- {op: test, path: /c}
+-- 091/error --
+does not apply
+-- 092/doc.tony --
+spec: 1
+-- 092/patch.tony --
+!let
+let:
+- x: 3
+in:
+  r: '.[x + 1]'
+-- 092/error --
+let does not bind .[x + 1]

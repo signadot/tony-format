@@ -43,6 +43,7 @@ import { keyOf } from "./keyed.ts";
 import { encode } from "./encode.ts";
 import { parse } from "./parse.ts";
 import { pathOperand, fetchPath } from "./getpath.ts";
+import { jsonPatch } from "./jsonpatch.ts";
 
 export interface PatchOptions {
   // keep comments: the patch's where it has them, else the document's
@@ -435,6 +436,8 @@ function patchOp(s: Split, doc: Node, ctx: Ctx, field: string | undefined): Node
     case "list-path":
       // The value is what results; it is not applied as a patch.
       return fetchPath(pathOperand(op, child, args), doc, ctx.root);
+    case "json-patch":
+      return jsonPatch(doc, child, args);
     case "nullify": {
       if (args.length) throw new TonyError(`nullify op has no args, got [${args.join(" ")}]`);
       // A new null with the document's tag and line comment.
