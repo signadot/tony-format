@@ -3,7 +3,7 @@
 [`ts/`](https://github.com/signadot/tony-format/tree/main/ts) is an
 implementation of Tony written in TypeScript. It reads and writes Tony, and
 patches, matches, trims and diffs it, keeping comments or dropping them. It has
-no runtime dependencies: built, it is about 160 KB of JavaScript, 37 KB
+no runtime dependencies: built, it is about 190 KB of JavaScript, 45 KB
 gzipped, and every call is synchronous.
 
 It is held to the [conformance corpus](#the-conformance-corpus), the cases
@@ -71,18 +71,26 @@ answering its output.
 
 ## What is missing
 
-Each of these throws an `Error` naming what is not implemented, rather than
-answering something else:
+One thing throws an `Error` naming what is not implemented, rather than
+answering something else: `$[...]` interpolation in a string in a `!let` body.
+go-tony evaluates it, with each name bound to the binding as written rather than
+to its value, so that `$[x + 1]` is an error there; what it should do is open
+(issue `tva5kg92`). A `.[...]` reference holding an expression rather than a name
+is refused, by go-tony too.
 
-- in a match: `!lt`, `!le`, `!gt`, `!ge`, `!ir`, `!get-path` and `!list-path`;
-- in a patch: `!get-path`, `!nullify`, `!quote`, `!unquote` and `!json-patch`;
-- in `!let`: a `.[...]` reference holding an expression rather than a name, and
-  `$[...]` interpolation in a string.
+`!json-patch` answers as go-tony does, which follows the library go-tony applies
+it with (evanphx/json-patch v0.5.2) where that departs from RFC 6902: a `replace`
+of a key the object lacks adds it, and `test` compares numbers by the JSON go-tony
+writes for them, so `1.0` and `1` are equal. The answer is read back from JSON, so
+it has no tags or comments.
 
-Two more are refused as documents or patterns Tony does not accept:
+Three more are refused as documents or patterns Tony does not accept:
 
 - a regular expression using what RE2 has and JavaScript does not -- `\A`, `\z`,
   `\p{...}`, `[[:alpha:]]` and the `U` flag -- is refused with a `TonyError`;
+- the scale of a comparison, as in `!ge(0.8)`, is read as decimal text or a
+  fraction `a/b`; go-tony also reads a base prefix (`0x10`), a hexadecimal
+  float (`0x1p-2`) and `_` between digits, which are refused with a `TonyError`;
 - `parse` reads one document, so a `---` stream is refused.
 
 ## Where it differs from go-tony

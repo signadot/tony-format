@@ -104,6 +104,10 @@ export interface Ctx {
   pipe?: (cmd: string, input: string) => string;
   // data: operation tags are data here, under !raw
   data: boolean;
+  // root: the document as it was given, which !get-path(root) and
+  // !list-path(root) walk from. A patch reads the document before it is
+  // patched, as go-tony does.
+  root?: Node;
 }
 
 // fieldName names an object key as the operations see it: a string as itself,

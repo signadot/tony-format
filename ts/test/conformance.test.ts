@@ -145,8 +145,20 @@ describe("patch", () => {
 describe("match", () => {
   for (const c of load("match")) {
     it(c.name, () => {
+      const doc = read(c, "doc.tony");
+      const m = read(c, "match.tony");
+      if (c.files.has("error")) {
+        let got: boolean;
+        try {
+          got = match(doc, m);
+        } catch (e) {
+          if (e instanceof TonyError) return;
+          throw e;
+        }
+        assert.fail(`want a refusal, got ${got}`);
+      }
       const want = part(c, "want").trim() === "true";
-      assert.equal(match(read(c, "doc.tony"), read(c, "match.tony")), want);
+      assert.equal(match(doc, m), want);
     });
   }
 });

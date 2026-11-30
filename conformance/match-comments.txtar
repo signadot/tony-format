@@ -110,3 +110,11 @@ a:
 {a: !comment {head: ["# note"]}}
 -- 010/want --
 true
+-- 011/about --
+!ir: a line comment is the value's comment field, a Comment node holding its lines
+-- 011/doc.tony --
+a: 1 # c
+-- 011/match.tony --
+a: !ir {comment: !ir {type: Comment, lines: [" # c"]}}
+-- 011/want --
+true

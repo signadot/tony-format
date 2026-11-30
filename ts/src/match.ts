@@ -1,22 +1,26 @@
 // Matching a document against a pattern (docs/matchpatch.md).
 
-import { type Node, stringNode, arrayNode, objectNode, stripPresentation, tagArgs } from "./ir.ts";
+import { type Node, clone, stringNode, arrayNode, objectNode, stripPresentation, tagArgs } from "./ir.ts";
 import { uncomment } from "./equal.ts";
 import { TonyError } from "./errors.ts";
 import { type Ctx, ops, splitChild, rawEqual, get, fieldName, expandLet, commentOperand, asks, commentLines, headLines, lineLines, sameLines } from "./ops.ts";
 import { listKPath, getKPath, parseKPath, type At } from "./kpath.ts";
 import { keyOf } from "./keyed.ts";
+import { compare } from "./compare.ts";
+import { pathOperand, fetchPath } from "./getpath.ts";
 
 // match answers whether doc matches pattern.
 export function match(doc: Node, pattern: Node): boolean {
-  return matchWith(doc, pattern, { comments: false, data: false });
+  return matchWith(doc, pattern, { comments: false, data: false, root: doc });
 }
 
 // field is the name of the field doc is the value of, which !field matches.
 export function matchWith(doc: Node, m: Node, ctx: Ctx, field?: string): boolean {
   // !comment asks about the comment node wrapping a value, so it is kept.
   const wrapped = doc;
-  doc = uncomment(doc) ?? { type: "Null" };
+  // A Comment holding no value is a line comment, which !ir's comment field
+  // hands over: it is matched as itself, as go-tony matches it.
+  doc = doc.type === "Comment" && !doc.values?.length ? doc : (uncomment(doc) ?? { type: "Null" });
   m = uncomment(m) ?? { type: "Null" };
   const s = splitChild(m);
   if (s.op === "comment") {
@@ -288,9 +292,78 @@ function matchOp(op: string, args: string[], child: Node, doc: Node, ctx: Ctx, f
     case "raw":
       noArgs();
       return rawEqual(doc, child);
+    case "lt":
+    case "le":
+    case "gt":
+    case "ge":
+      return compare(op, args, child, doc, ctx.root);
+    case "ir":
+      return matchIR(args, child, doc, ctx);
+    case "get-path":
+    case "list-path":
+      // The value is matched as a pattern, as go-tony matches it.
+      return matchWith(doc, fetchPath(pathOperand(op, child, args), doc, ctx.root), ctx, field);
   }
   if (ops[op] === "patch") throw new TonyError(`cannot match with !${op} operation`);
   throw new Error(`!${op} is not implemented in a match`);
+}
+
+// The fields of an IR node, in the order go-tony's ir.Node declares them: what
+// an !ir pattern may ask about.
+const irFields = ["type", "fields", "values", "tag", "lines", "comment", "string", "bool", "number", "float", "int"];
+
+// matchIR matches the pattern's fields against doc's own IR fields
+// (go-tony/mergeop/ir.go). A field doc does not have fails the match.
+function matchIR(args: string[], child: Node, doc: Node, ctx: Ctx): boolean {
+  if (args.length) throw new TonyError(`ir op has no args, got [${args.join(" ")}]`);
+  const c = uncomment(child);
+  if (!c || c.type !== "Object") throw new TonyError(`ir op expects an object over the fields of an IR node, got ${c ? c.type : "nothing"}`);
+  const asks = c.fields!.map((k, i) => {
+    if (k.type !== "String") throw new TonyError(`ir op: a key names a field of an IR node, and ${k.type} does not`);
+    if (!irFields.includes(k.string!)) {
+      throw new TonyError(`ir op: ${JSON.stringify(k.string)} is not a field of an IR node; they are ${irFields.join(", ")}`);
+    }
+    return { field: k.string!, pattern: c.values![i] };
+  });
+  for (const a of asks) {
+    const val = irFieldOf(doc, a.field);
+    if (!val || !matchWith(val, a.pattern, ctx)) return false;
+  }
+  return true;
+}
+
+// irFieldOf answers one field of n's IR as a node to match against, or
+// undefined where n does not have it. A field holding its zero value is absent,
+// as in IR JSON; a container has fields and values even when they are empty.
+function irFieldOf(n: Node, field: string): Node | undefined {
+  const list = (ns: Node[]) => arrayNode(ns.map(clone));
+  switch (field) {
+    case "type":
+      return stringNode(n.type);
+    case "fields":
+      if (n.type !== "Object" && !n.fields?.length) return undefined;
+      return list(n.fields ?? []);
+    case "values":
+      if (n.type !== "Object" && n.type !== "Array" && !n.values?.length) return undefined;
+      return list(n.values ?? []);
+    case "tag":
+      return n.tag ? stringNode(n.tag) : undefined;
+    case "lines":
+      return n.lines?.length ? arrayNode(n.lines.map(stringNode)) : undefined;
+    case "comment":
+      return n.comment;
+    case "string":
+      return n.string ? stringNode(n.string) : undefined;
+    case "bool":
+      return n.bool ? { type: "Bool", bool: true } : undefined;
+    case "number":
+      return n.number ? stringNode(n.number) : undefined;
+    case "float":
+      return n.float !== undefined ? { type: "Number", float: n.float } : undefined;
+    case "int":
+      return n.int !== undefined ? { type: "Number", int: n.int } : undefined;
+  }
+  return undefined;
 }
 
 // lastField names the field a located node is the value of, if it is one.
