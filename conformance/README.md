@@ -22,7 +22,7 @@ for comments, where they are kept and where they go is the point, and in
 | file | parts | the case holds when |
 |---|---|---|
 | `parse.txtar` | `in.tony` `ir.json` `encoded.tony` | in reads as a value equal to ir.json; encoded.tony reads as that value too, and so does the implementation's own encoding of it |
-| `comments.txtar` | `about` `in.tony` `ir.json` `encoded.tony` | as for `parse.txtar`, with comments kept in reading and in writing; `about` names the go-tony test the case came from |
+| `comments.txtar` | `about` `in.tony` `ir.json` `encoded.tony` | as for `parse.txtar`, with comments kept in reading and in writing; `about` names the go-tony test the case came from, or the issue that added it |
 | `refuse.txtar` | `in.tony` [`error`] | in is refused, read with comments dropped and read with them kept |
 | | `in.json` [`error`] | in, read as [IR](../docs/ir.md) JSON, is refused |
 | `patch.txtar` | `doc.tony` `patch.tony` `want.tony` | patching doc with patch gives a value equal to want |
