@@ -3,7 +3,7 @@
 [`ts/`](https://github.com/signadot/tony-format/tree/main/ts) is an
 implementation of Tony written in TypeScript. It reads and writes Tony, and
 patches, matches, trims and diffs it, keeping comments or dropping them. It has
-no runtime dependencies: built, it is about 170 KB of JavaScript, 41 KB
+no runtime dependencies: built, it is about 175 KB of JavaScript, 41 KB
 gzipped, and every call is synchronous.
 
 It is held to the [conformance corpus](#the-conformance-corpus), the cases
@@ -74,8 +74,7 @@ answering its output.
 Each of these throws an `Error` naming what is not implemented, rather than
 answering something else:
 
-- in a match: `!ir`;
-- in a patch: `!nullify` and `!json-patch`;
+- in a patch: `!json-patch`;
 - in `!let`: a `.[...]` reference holding an expression rather than a name, and
   `$[...]` interpolation in a string.
 

@@ -435,6 +435,13 @@ function patchOp(s: Split, doc: Node, ctx: Ctx, field: string | undefined): Node
     case "list-path":
       // The value is what results; it is not applied as a patch.
       return fetchPath(pathOperand(op, child, args), doc, ctx.root);
+    case "nullify": {
+      if (args.length) throw new TonyError(`nullify op has no args, got [${args.join(" ")}]`);
+      // A new null with the document's tag and line comment.
+      const res = nullNode(doc.tag);
+      if (doc.comment) res.comment = clone(doc.comment);
+      return res;
+    }
     case "quote":
       if (args.length) throw new TonyError(`quote op expects no args, got [${args.join(" ")}]`);
       // A string is already its text; anything else is written as Tony.

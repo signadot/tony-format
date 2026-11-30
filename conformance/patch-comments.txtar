@@ -330,3 +330,11 @@ a: 1
 {a: !comment {head: ["# new"], values: 9}}
 -- 027/error --
 operand names "head", "line" or "value", got "values"
+-- 028/about --
+!nullify keeps the document's line comment on the null it writes
+-- 028/doc.tony --
+a: 1 # c
+-- 028/patch.tony --
+a: !nullify null
+-- 028/want.tony --
+a: null # c

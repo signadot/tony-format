@@ -845,3 +845,118 @@ x: 0
 x: !list-path(bogus) a
 -- 111/error --
 the only tag component is "root"
+-- 112/doc.tony --
+3
+-- 112/match.tony --
+!ir {int: !irtype 1}
+-- 112/want --
+true
+-- 113/doc.tony --
+3.0
+-- 113/match.tony --
+!ir {int: !irtype 1}
+-- 113/want --
+false
+-- 114/doc.tony --
+3.5
+-- 114/match.tony --
+!ir {type: Number, float: 3.5}
+-- 114/want --
+true
+-- 115/doc.tony --
+!k v
+-- 115/match.tony --
+!ir {type: String, tag: "!k", string: v}
+-- 115/want --
+true
+-- 116/doc.tony --
+a: 1
+-- 116/match.tony --
+!ir {type: Object, fields: [a], values: [1]}
+-- 116/want --
+true
+-- 117/doc.tony --
+{}
+-- 117/match.tony --
+!ir {fields: [], values: []}
+-- 117/want --
+true
+-- 118/doc.tony --
+3
+-- 118/match.tony --
+!ir {fields: []}
+-- 118/want --
+false
+-- 119/doc.tony --
+""
+-- 119/match.tony --
+!ir {string: null}
+-- 119/want --
+false
+-- 120/doc.tony --
+false
+-- 120/match.tony --
+!ir {bool: null}
+-- 120/want --
+false
+-- 121/doc.tony --
+true
+-- 121/match.tony --
+!ir {bool: true}
+-- 121/want --
+true
+-- 122/doc.tony --
+- 1
+- a
+-- 122/match.tony --
+!ir {values: [!ir {int: 1}, !ir {string: a}]}
+-- 122/want --
+true
+-- 123/doc.tony --
+3
+-- 123/match.tony --
+!ir {type: Number, int: 3, float: null}
+-- 123/want --
+false
+-- 124/doc.tony --
+a: 1
+-- 124/match.tony --
+!ir {fields: [!ir {type: String}]}
+-- 124/want --
+true
+-- 125/doc.tony --
+3
+-- 125/match.tony --
+!ir {}
+-- 125/want --
+true
+-- 126/doc.tony --
+!a.b 3
+-- 126/match.tony --
+!ir {tag: "!a.b"}
+-- 126/want --
+true
+-- 127/doc.tony --
+3
+-- 127/match.tony --
+!ir {itn: 3}
+-- 127/error --
+is not a field of an IR node
+-- 128/doc.tony --
+3
+-- 128/match.tony --
+!ir [1]
+-- 128/error --
+expects an object over the fields of an IR node, got Array
+-- 129/doc.tony --
+3
+-- 129/match.tony --
+!ir(x) {int: 3}
+-- 129/error --
+ir op has no args
+-- 130/doc.tony --
+3
+-- 130/match.tony --
+!ir {1: 3}
+-- 130/error --
+a key names a field of an IR node, and Number does not

@@ -713,3 +713,29 @@ a: 1
 a: !quote(x) 5
 -- 053/error --
 quote op expects no args
+-- 054/doc.tony --
+a: !t 3
+-- 054/patch.tony --
+a: !nullify null
+-- 054/want.tony --
+a: !t null
+-- 055/doc.tony --
+a: 3
+b: 4
+-- 055/patch.tony --
+!nullify null
+-- 055/want.tony --
+null
+-- 056/doc.tony --
+x: 1
+-- 056/patch.tony --
+a: !nullify null
+-- 056/want.tony --
+a: null
+x: 1
+-- 057/doc.tony --
+a: 1
+-- 057/patch.tony --
+a: !nullify(x) null
+-- 057/error --
+nullify op has no args
