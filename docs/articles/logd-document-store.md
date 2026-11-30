@@ -71,6 +71,10 @@ into:
 (sku=A)     an element of a keyed array, named by identity
 ```
 
+The key property of kinded paths is that one can unambiguously decompose a
+document into a set of kinded paths with associated leaf values and also one can
+unambigously re-create that document from the decomposition.
+
 ### The log index
 
 The snapshot index answers where a path is within one file. A second index answers a
@@ -426,13 +430,14 @@ capabilities, and logd has one of them.
 
 #### High availability
 
-etcd is replicated by raft. It is linearizable across nodes and correct under partition.
+etcd is replicated by raft. It is linearizable across nodes and correct under partition,
+provided the leader election follows raft's timing assumptions.
 
-logd is one process, and the direction for it is not raft. Raft puts a floor under
-failover at the election timeout, and it adds a configuration surface which is itself a
-common cause of outages. The plan is instead active/passive over shared storage, with
-failover bounded by an `flock` (`git issue show nkn7ptxc`). What this gives up is a real
-cluster.
+logd is one process, and the direction for it is not raft. Raft puts a floor
+under failover at the election timeout, and it adds a configuration surface
+which is itself a cause of outages. The plan is instead active/passive over
+shared storage, with failover bounded by an `flock` (`git issue show nkn7ptxc`).
+What this gives up is a real cluster.
 
 #### Maturity
 
