@@ -73,10 +73,10 @@ answering its output.
 
 One thing throws an `Error` naming what is not implemented, rather than
 answering something else: `$[...]` interpolation in a string in a `!let` body.
-go-tony evaluates it, with each name bound to the binding as written rather than
-to its value, so that `$[x + 1]` is an error there; what it should do is open
-(issue `tva5kg92`). A `.[...]` reference holding an expression rather than a name
-is refused, by go-tony too.
+go-tony evaluates it with each name bound to its IR node for the binding rather
+than to the binding's value, so `$[x + 1]` is an error there and `$[x.Int64 + 1]`
+is not; the port is to do as go-tony does (issue `tva5kg92`). A `.[...]`
+reference holding an expression rather than a name is refused, by go-tony too.
 
 `!json-patch` answers as go-tony does, which follows the library go-tony applies
 it with (evanphx/json-patch v0.5.2) where that departs from RFC 6902: a `replace`
