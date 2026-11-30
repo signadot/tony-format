@@ -1,6 +1,7 @@
 Inputs read with their comments kept: in.tony reads as the IR in ir.json,
 comments included, and encoded.tony is go-tony's normalized form of it, written
-with comments. A case's about part names the go-tony test it came from.
+with comments. A case's about part names the go-tony test it came from, or the
+issue that added it.
 
 A comment above a value is a comment node wrapping it; one after a value on its
 line is the value's comment field; one after the document is appended to the
@@ -34,6 +35,9 @@ the array's, and after a '- ' is the element's (haw04psch12ksnn2j1n0).
          comment, not a head comment on its content.
 086      a merge key's string under a head comment and with a line comment is
          still a string (hgmxeqa1h12krafc1dng).
+087-090  a tagged block under a field keeps its line comment after the tag:
+         `a: !and # c` was written `a:   # c !and`, which reads back as an
+         untagged list (7j94c7knh12ksa3z1nng).
 -- 000/about --
 TestCommentAlignment: head comment on scalar
 -- 000/in.tony --
@@ -3740,3 +3744,199 @@ a: 1
 a: 1
 # c
 <<: x # d
+-- 087/about --
+a tagged list under a field keeps its line comment after the tag (7j94c7knh12ksa3z1nng)
+-- 087/in.tony --
+a: !and   # c
+- 1
+- 2
+-- 087/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Array",
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        },
+        {
+          "type": "Number",
+          "int": 2
+        }
+      ],
+      "tag": "!and",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "   # c"
+        ]
+      }
+    }
+  ]
+}
+-- 087/encoded.tony --
+a: !and   # c
+- 1
+- 2
+-- 088/about --
+a tagged object under a field keeps its line comment after the tag (7j94c7knh12ksa3z1nng)
+-- 088/in.tony --
+a: !t   # c
+  b: 1
+-- 088/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Number",
+          "int": 1
+        }
+      ],
+      "tag": "!t",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "   # c"
+        ]
+      }
+    }
+  ]
+}
+-- 088/encoded.tony --
+a: !t   # c
+  b: 1
+-- 089/about --
+a tagged block with a line comment, under a field with a head comment (7j94c7knh12ksa3z1nng)
+-- 089/in.tony --
+x: 1
+# h
+a: !and   # c
+- 1
+-- 089/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "x"
+    },
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Number",
+      "int": 1
+    },
+    {
+      "type": "Comment",
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ],
+          "tag": "!and",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              "   # c"
+            ]
+          }
+        }
+      ],
+      "lines": [
+        "# h"
+      ]
+    }
+  ]
+}
+-- 089/encoded.tony --
+x: 1
+# h
+a: !and   # c
+- 1
+-- 090/about --
+a tagged block with a line comment inside another (7j94c7knh12ksa3z1nng)
+-- 090/in.tony --
+a: !t   # c
+  b: !u   # d
+  - 1
+-- 090/ir.json --
+{
+  "type": "Object",
+  "fields": [
+    {
+      "type": "String",
+      "string": "a"
+    }
+  ],
+  "values": [
+    {
+      "type": "Object",
+      "fields": [
+        {
+          "type": "String",
+          "string": "b"
+        }
+      ],
+      "values": [
+        {
+          "type": "Array",
+          "values": [
+            {
+              "type": "Number",
+              "int": 1
+            }
+          ],
+          "tag": "!u",
+          "comment": {
+            "type": "Comment",
+            "lines": [
+              "   # d"
+            ]
+          }
+        }
+      ],
+      "tag": "!t",
+      "comment": {
+        "type": "Comment",
+        "lines": [
+          "   # c"
+        ]
+      }
+    }
+  ]
+}
+-- 090/encoded.tony --
+a: !t   # c
+  b: !u   # d
+  - 1

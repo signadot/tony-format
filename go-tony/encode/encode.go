@@ -29,7 +29,12 @@ type EncState struct {
 	// written on its own '- ' line. A block literal there takes the level
 	// encodeArray already took for the marker; one pushed to the next line by a
 	// head comment takes a level of its own. See isBlockArrayElement.
-	eltShareLine  bool
+	eltShareLine bool
+	// tagLatch is a field value's line comment held back for its tag: in
+	// "a: !and # c" over a block, the comment ends the tag's line, so
+	// writeBlockLatch leaves it here and writeTagIfPresent writes it after the
+	// tag. Written before the value, it took the tag into the comment text.
+	tagLatch      *ir.Node
 	depth, indent int
 	brackets      bool
 	comments      bool
@@ -320,6 +325,12 @@ func writeTagIfPresent(node *ir.Node, w io.Writer, es *EncState) error {
 	switch node.Type {
 	case ir.ObjectType, ir.ArrayType:
 		if len(node.Values) > 0 && !es.wire {
+			if c := es.tagLatch; c != nil {
+				es.tagLatch = nil
+				if err := writeLineCommentLines(w, c, es); err != nil {
+					return err
+				}
+			}
 			return writeNL(w, es)
 		}
 		return writeString(w, " ")
@@ -473,6 +484,13 @@ func writeBlockLatch(val *ir.Node, w io.Writer, es *EncState) error {
 		}
 	default:
 		return nil // a scalar writes its own line comment
+	}
+	// A tag is written ahead of the block and ends the line, so the comment
+	// goes after it: "a: !and # c", not "a: # c !and", which reads back as a
+	// comment holding the tag and an untagged value (7j94c7knh12ksa3z1nng).
+	if ir.StripPresentation(val.Tag) != "" {
+		es.tagLatch = val.Comment
+		return nil
 	}
 	return writeLineCommentLines(w, val.Comment, es)
 }
