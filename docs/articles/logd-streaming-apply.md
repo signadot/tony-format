@@ -25,7 +25,7 @@ the subtree at that path: the nearest snapshot, with every later write that affe
 path applied to it.
 
 The simple way to do this is to decode the snapshot into a tree, apply each patch to the
-tree, and return the tree. The cost of that is the size of the document, for every read,
+tree, and return the tree. The memory cost of that is the size of the document, for every read,
 however small the path or the change.
 
 The fold is held to a different bound. What a read holds in memory is
