@@ -441,16 +441,16 @@ func (s *Session) classifyAbsent(path string, commit int64) error {
 	}
 	for depth := len(segs) - 1; depth >= 0; depth-- {
 		prefix := joinKPathSegments(segs[:depth])
-		c, err := s.storage.Read(commit, s.scopeID(), prefix)
+		// The ancestor's kind, from the index where it says: a read here folds everything
+		// under the ancestor before its first event, to word an error.
+		shape, err := s.storage.KindAt(commit, s.scopeID(), prefix)
 		if err != nil {
 			return err
 		}
-		if c.Presence() == storage.Absent {
-			c.Close()
+		if shape == nil {
 			continue
 		}
-		found := firstValueType(c)
-		c.Close()
+		found := shape.Type
 		seg := segs[depth]
 		resolved := strings.Join(resolvedNames[:depth], ".")
 		if _, isField := kpath.SegmentFieldName(seg); isField {
@@ -472,33 +472,6 @@ func firstSegmentName(seg string) string {
 		return name
 	}
 	return seg
-}
-
-// firstValueType is the kind of value a cursor holds, read from its first event past any
-// head comment. The cursor is known to be present.
-func firstValueType(c storage.Cursor) ir.Type {
-	for {
-		ev, err := c.Next()
-		if err != nil {
-			return ir.NullType
-		}
-		switch ev.Type {
-		case stream.EventHeadComment, stream.EventLineComment:
-			continue
-		case stream.EventBeginObject:
-			return ir.ObjectType
-		case stream.EventBeginArray:
-			return ir.ArrayType
-		case stream.EventString:
-			return ir.StringType
-		case stream.EventInt, stream.EventFloat:
-			return ir.NumberType
-		case stream.EventBool:
-			return ir.BoolType
-		default:
-			return ir.NullType
-		}
-	}
 }
 
 // iterTypeAt is the kind of node at path as of commit, as MatchResult.IterType names it,
