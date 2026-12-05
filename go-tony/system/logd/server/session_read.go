@@ -474,33 +474,6 @@ func firstSegmentName(seg string) string {
 	return seg
 }
 
-// firstValueType is the kind of value a cursor holds, read from its first event past any
-// head comment. The cursor is known to be present.
-func firstValueType(c storage.Cursor) ir.Type {
-	for {
-		ev, err := c.Next()
-		if err != nil {
-			return ir.NullType
-		}
-		switch ev.Type {
-		case stream.EventHeadComment, stream.EventLineComment:
-			continue
-		case stream.EventBeginObject:
-			return ir.ObjectType
-		case stream.EventBeginArray:
-			return ir.ArrayType
-		case stream.EventString:
-			return ir.StringType
-		case stream.EventInt, stream.EventFloat:
-			return ir.NumberType
-		case stream.EventBool:
-			return ir.BoolType
-		default:
-			return ir.NullType
-		}
-	}
-}
-
 // iterTypeAt is the kind of node at path as of commit, as MatchResult.IterType names it,
 // or "" where nothing stands. It reads the node's first event and asks the schema in force
 // at commit, and builds nothing: what a node is, is how it begins -- save that a sparse
