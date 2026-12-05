@@ -348,3 +348,9 @@ func fieldPath(kp, name string) string {
 	}
 	return kpath.Join(kp, seg)
 }
+
+// KindAt is kindAt for a caller outside the package: the kind of the value at kp as of
+// commit, nil for absent, without the value being built where the index decides it.
+func (s *Storage) KindAt(commit int64, scopeID *string, kp string) (*ir.Node, error) {
+	return s.kindAt(commit, scopeID, kp)
+}

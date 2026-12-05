@@ -441,16 +441,16 @@ func (s *Session) classifyAbsent(path string, commit int64) error {
 	}
 	for depth := len(segs) - 1; depth >= 0; depth-- {
 		prefix := joinKPathSegments(segs[:depth])
-		c, err := s.storage.Read(commit, s.scopeID(), prefix)
+		// The ancestor's kind, from the index where it says: a read here folds everything
+		// under the ancestor before its first event, to word an error.
+		shape, err := s.storage.KindAt(commit, s.scopeID(), prefix)
 		if err != nil {
 			return err
 		}
-		if c.Presence() == storage.Absent {
-			c.Close()
+		if shape == nil {
 			continue
 		}
-		found := firstValueType(c)
-		c.Close()
+		found := shape.Type
 		seg := segs[depth]
 		resolved := strings.Join(resolvedNames[:depth], ".")
 		if _, isField := kpath.SegmentFieldName(seg); isField {

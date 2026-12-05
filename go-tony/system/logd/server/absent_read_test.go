@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/signadot/tony-format/go-tony/parse"
+	"github.com/signadot/tony-format/go-tony/system/logd/api"
 	"github.com/signadot/tony-format/go-tony/system/logd/storage"
 )
 
@@ -36,11 +38,15 @@ func TestAbsentPathAnswersAsTheDocumentWould(t *testing.T) {
 	narrowWrite(t, store, "verse.demo", "{was: s}")
 	narrowWrite(t, store, "verse.gone.branch", "{k: v}")
 	narrowWrite(t, store, "verse.gone", "!delete {branch: {k: v}}")
+	narrowWrite(t, store, "verse.empty", "{}")
+	narrowWrite(t, store, "verse.arr", "[1, 2]")
+	narrowWrite(t, store, "verse.emptied.k", "v")
+	narrowWrite(t, store, "verse.emptied", "{k: !delete null}")
 
 	// cheap says whether the index is expected to answer without the document. Where
 	// it is not -- a scalar in the way, which the index cannot see -- the read falls
 	// back and the client is no worse off than before.
-	for _, tc := range []struct {
+	cases := []struct {
 		path  string
 		cheap bool
 		// generous marks the one divergence: an ancestor deleted by a patch which
@@ -64,64 +70,115 @@ func TestAbsentPathAnswersAsTheDocumentWould(t *testing.T) {
 		// answer resolves exactly as far as the document says: the nearest ancestor that
 		// is there, not the deepest one the index once saw written.
 		{"verse.gone.zz", true, false},
-	} {
-		path := tc.path
-		t.Run(path, func(t *testing.T) {
-			// what the whole document says, which is the answer of record
-			commit, err := store.GetCurrentCommit()
-			if err != nil {
-				t.Fatalf("current commit: %s", err)
+		{"verse.entities.missing", true, false},
+		{"verse.empty.x", false, false},
+		{"verse.empty.x.y", false, false},
+		{"verse.emptied.x", true, false},
+		{"verse.arr[5]", false, false},
+		{"verse.arr.f", true, false},
+		{"verse.arr[0].f", false, false},
+	}
+	// In a scope too: the view has a branch the baseline lacks, and lacks one the
+	// baseline has.
+	sc := "s1"
+	tx, err := store.NewTx(1, &sc)
+	if err != nil {
+		t.Fatalf("newtx: %s", err)
+	}
+	data, err := parse.Parse([]byte("{scoped: {k: v}, demo: {probe: !delete null}}"))
+	if err != nil {
+		t.Fatalf("parse: %s", err)
+	}
+	p, err := tx.NewPatcher(&api.Patch{PathData: api.PathData{Path: "verse", Data: data}})
+	if err != nil {
+		t.Fatalf("patcher: %s", err)
+	}
+	if r := p.Commit(); !r.Committed {
+		t.Fatalf("scoped commit: %v", r.Error)
+	}
+	for _, scope := range []*string{nil, &sc} {
+		name, rows := "", cases
+		if scope != nil {
+			name = "scoped/"
+			for _, path := range []string{"verse.scoped.x", "verse.scoped.k.x", "verse.demo.probe.k"} {
+				rows = append(rows, struct {
+					path     string
+					cheap    bool
+					generous bool
+				}{path: path})
 			}
-			doc := readAll(t, store, commit, nil)
-			_, wideErr := extractPathValue(doc, path)
-			if wideErr == nil {
-				t.Fatalf("the document has a value at %q, so this case proves nothing", path)
-			}
-
-			// and what the read at the path says: absent, and -- when the index can prove
-			// it -- proven without opening the log, which the counter records
-			before := store.ReadStats().NarrowAbsent
-			c, err := store.Read(commit, nil, path)
-			if err != nil {
-				t.Fatalf("read at %q: %s", path, err)
-			}
-			pres := c.Presence()
-			c.Close()
-			if pres != storage.Absent {
-				t.Fatalf("the read at %q found %s", path, pres)
-			}
-			proven := store.ReadStats().NarrowAbsent == before+1
-			if proven != tc.cheap {
-				t.Fatalf("answered from the index: %v, want %v", proven, tc.cheap)
-			}
-			session := NewSession("test", newMockConn(), &SessionConfig{Storage: store, Hub: NewWatchHub()})
-			cheapErr := session.classifyAbsent(path, commit)
-			if cheapErr == nil {
-				t.Fatalf("the read at %q classified nothing", path)
-			}
-
-			var widePE, cheapPE *PathError
-			if !errors.As(wideErr, &widePE) || !errors.As(cheapErr, &cheapPE) {
-				t.Fatalf("errors are %T and %T, want *PathError", wideErr, cheapErr)
-			}
-			if widePE.Kind != cheapPE.Kind {
-				t.Errorf("kind: cheap %v, document %v", cheapPE.Kind, widePE.Kind)
-			}
-			if widePE.Path != cheapPE.Path {
-				t.Errorf("path: cheap %q, document %q", cheapPE.Path, widePE.Path)
-			}
-			if tc.generous {
-				if widePE.Error() == cheapPE.Error() {
-					t.Errorf("the message no longer differs; this case is not generous")
+		}
+		for _, tc := range rows {
+			path := tc.path
+			t.Run(name+path, func(t *testing.T) {
+				// what the whole document says, which is the answer of record
+				commit, err := store.GetCurrentCommit()
+				if err != nil {
+					t.Fatalf("current commit: %s", err)
 				}
-				return
-			}
-			if widePE.Segment != cheapPE.Segment {
-				t.Errorf("segment: cheap %q, document %q", cheapPE.Segment, widePE.Segment)
-			}
-			if widePE.Error() != cheapPE.Error() {
-				t.Errorf("message differs\n cheap    %s\n document %s", cheapPE, widePE)
-			}
-		})
+				doc := readAll(t, store, commit, scope)
+				_, wideErr := extractPathValue(doc, path)
+				if wideErr == nil {
+					t.Fatalf("the document has a value at %q, so this case proves nothing", path)
+				}
+
+				// and what the read at the path says: absent, and -- when the index can prove
+				// it -- proven without opening the log, which the counter records
+				before := store.ReadStats().NarrowAbsent
+				c, err := store.Read(commit, scope, path)
+				if err != nil {
+					t.Fatalf("read at %q: %s", path, err)
+				}
+				pres := c.Presence()
+				c.Close()
+				if pres != storage.Absent {
+					t.Fatalf("the read at %q found %s", path, pres)
+				}
+				proven := store.ReadStats().NarrowAbsent == before+1
+				if scope == nil && proven != tc.cheap {
+					t.Fatalf("answered from the index: %v, want %v", proven, tc.cheap)
+				}
+				session := NewSession("test", newMockConn(), &SessionConfig{Storage: store, Hub: NewWatchHub()})
+				if scope != nil {
+					session.scope.Store(scope)
+				}
+				folded := store.ReadStats().Folded
+				cheapErr := session.classifyAbsent(path, commit)
+				folded = store.ReadStats().Folded - folded
+				// Wording the error asks each ancestor only its kind, and the index says that
+				// without the entries under it: verse.entities.missing folded the twenty
+				// entities to say "no field" (6807fe15's viff read an empty place every step
+				// and folded its whole parent each time).
+				if scope == nil && tc.cheap && folded != 0 {
+					t.Errorf("classifying folded %d entries, want none", folded)
+				}
+				if cheapErr == nil {
+					t.Fatalf("the read at %q classified nothing", path)
+				}
+
+				var widePE, cheapPE *PathError
+				if !errors.As(wideErr, &widePE) || !errors.As(cheapErr, &cheapPE) {
+					t.Fatalf("errors are %T and %T, want *PathError", wideErr, cheapErr)
+				}
+				if widePE.Kind != cheapPE.Kind {
+					t.Errorf("kind: cheap %v, document %v", cheapPE.Kind, widePE.Kind)
+				}
+				if widePE.Path != cheapPE.Path {
+					t.Errorf("path: cheap %q, document %q", cheapPE.Path, widePE.Path)
+				}
+				if tc.generous {
+					if widePE.Error() == cheapPE.Error() {
+						t.Errorf("the message no longer differs; this case is not generous")
+					}
+					return
+				}
+				if widePE.Segment != cheapPE.Segment {
+					t.Errorf("segment: cheap %q, document %q", cheapPE.Segment, widePE.Segment)
+				}
+				if widePE.Error() != cheapPE.Error() {
+					t.Errorf("message differs\n cheap    %s\n document %s", cheapPE, widePE)
+				}
+			})
+		}
 	}
 }
