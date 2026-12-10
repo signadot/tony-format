@@ -186,33 +186,48 @@ func Unquote(v string) (string, error) {
 }
 
 func bsEscQuoted(d []byte) (int, error) {
+	n, _, _, err := bsEscQuotedFrom(d, 1, false)
+	return n, err
+}
+
+// bsEscQuotedFrom is bsEscQuoted begun in the middle: d is the string from its opening
+// quote, of which d[:from] has been scanned already and found good, the scan standing at
+// from with escaped saying whether the rune before it was an unanswered backslash. A scan
+// from the opening quote begins at 1, not escaped.
+//
+// Where it runs out of d before the string ends (ErrUnterminated, or the ErrPartialRune of
+// a rune cut short), at and esc are where a later scan of the same string, grown, takes
+// up: the start of the last rune it could not finish with, and the state it stood in
+// there. A string is scanned once however many times its buffer is refilled, where a scan
+// from the quote each time cost the square of its length.
+func bsEscQuotedFrom(d []byte, from int, escaped bool) (n, at int, esc bool, err error) {
 	if len(d) == 0 {
-		return -1, errors.New("invalid")
+		return -1, 0, false, errors.New("invalid")
 	}
 	quoteChar := rune(d[0])
-	escaped := false
-	start := 1
-	n := len(d)
+	start := from
+	n = len(d)
 	for start < n {
+		at, esc = start, escaped
 		r, sz := utf8.DecodeRune(d[start:])
 		start += sz
 		switch r {
 		case utf8.RuneError:
 			// start-sz is the offending byte, not the opening quote: report
 			// that so the caller's position points at the actual problem.
-			return start - sz, badRune(d[start-sz:])
+			return start - sz, at, esc, badRune(d[start-sz:])
 		case quoteChar:
 			if !escaped {
-				return start, nil
+				return start, at, esc, nil
 			}
 			escaped = false
 		case 'u':
 			if escaped {
 				if start+4 > n {
-					return start, ErrUnterminated
+					return start, at, esc, ErrUnterminated
 				}
 				if !allHex(d[start : start+4]) {
-					return start, ErrBadUnicode
+					return start, at, esc, ErrBadUnicode
 				}
 			}
 			escaped = false
@@ -222,15 +237,15 @@ func bsEscQuoted(d []byte) (int, error) {
 			escaped = !escaped
 		default:
 			if unicode.IsControl(r) {
-				return start, ErrUnicodeControl
+				return start, at, esc, ErrUnicodeControl
 			}
 			if escaped {
-				return start, ErrBadEscape
+				return start, at, esc, ErrBadEscape
 			}
 			escaped = false
 		}
 	}
-	return 0, ErrUnterminated
+	return 0, start, escaped, ErrUnterminated
 }
 
 func allHex(d []byte) bool {

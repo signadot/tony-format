@@ -9,8 +9,18 @@ import (
 // See yamlPlainRun: a scan which reaches the end of the data has not necessarily
 // reached the end of the scalar, and only the caller knows whether more can come.
 func yamlPlain(d []byte, ts *tkState, off int, pd *PosDoc) (int, error) {
-	sz, _, err := yamlPlainRun(d, ts, off, pd)
+	sz, _, err := yamlPlainRun(d, ts, off, pd, nil)
 	return sz, err
+}
+
+// plainScan is how far the plain scalar beginning at absolute offset abs has been scanned:
+// i is where the scan takes up, lastR and lastSz the rune before it.
+type plainScan struct {
+	ok     bool
+	abs    int
+	i      int
+	lastR  rune
+	lastSz int
 }
 
 // yamlPlainRun is yamlPlain, reporting also whether the scan ran off the end of
@@ -22,12 +32,22 @@ func yamlPlain(d []byte, ts *tkState, off int, pd *PosDoc) (int, error) {
 // literals which are not a boolean, and `44` as two 4s -- and a 3.6MB YAML
 // document read in 4096-byte reads lost a token at every boundary, silently
 // (75g1kbpdh12krs09gdn0).
-func yamlPlainRun(d []byte, ts *tkState, off int, pd *PosDoc) (int, bool, error) {
+//
+// kept, where it is not nil, is what an earlier scan of this same scalar left when it ran
+// out, and where this one leaves what it finds if it runs out in its turn: the scan takes up
+// there, so a long scalar is read once however many times its buffer is refilled.
+func yamlPlainRun(d []byte, ts *tkState, off int, pd *PosDoc, kept *plainScan) (int, bool, error) {
 	i := 0
 	n := len(d)
 	ranOut := false
 	var lastR rune
 	lastSz := 0
+	if kept != nil {
+		if kept.ok && kept.abs == off && kept.i <= n {
+			i, lastR, lastSz = kept.i, kept.lastR, kept.lastSz
+		}
+		*kept = plainScan{}
+	}
 	lnIndent := ts.lnIndent
 	if ts.kvSep {
 		lnIndent += 2
@@ -35,9 +55,18 @@ func yamlPlainRun(d []byte, ts *tkState, off int, pd *PosDoc) (int, bool, error)
 	lnIndent += 2 * ts.bElt
 	inBrkts := ts.cb > 0 || ts.sb > 0
 	// fmt.Printf("yaml plain: brkts=%t kvSep=%t lnIndent=%d\n", inBrkts, ts.kvSep, lnIndent)
+	// The scan as it stood before the rune in hand: where a later one takes up if that rune
+	// is the one this scan runs out on.
+	pi, pR, pSz := i, lastR, lastSz
+	// cut is the scan as it stood before a rune the data ends within, if it does.
+	var cut *plainScan
 	for i < n {
+		pi, pR, pSz = i, lastR, lastSz
 		// fmt.Printf("\tyaml plain: (last %q) `%s...`\n", string(lastR), d[i:min(i+10, n)])
 		r, sz := utf8.DecodeRune(d[i:])
+		if r == utf8.RuneError && cut == nil && !utf8.FullRune(d[i:]) {
+			cut = &plainScan{ok: true, abs: off, i: pi, lastR: pR, lastSz: pSz}
+		}
 		i += sz
 		//fmt.Printf("yplain %q %d/%d\n", string(r), i, n)
 		switch r {
@@ -107,6 +136,10 @@ func yamlPlainRun(d []byte, ts *tkState, off int, pd *PosDoc) (int, bool, error)
 				// boundary and the rest read as separate tokens.
 				ranOut = true
 				i--
+				if kept != nil {
+					// Taken up at this newline, with the indent after it in hand.
+					*kept = plainScan{ok: true, abs: off, i: pi, lastR: pR, lastSz: pSz}
+				}
 				goto done
 			}
 
@@ -144,6 +177,15 @@ func yamlPlainRun(d []byte, ts *tkState, off int, pd *PosDoc) (int, bool, error)
 	// Fallen out of the loop rather than jumped out of it: the data ended before
 	// anything that ends a plain scalar did.  `goto done` skips this.
 	ranOut = true
+	if kept != nil {
+		*kept = plainScan{ok: true, abs: off, i: i, lastR: lastR, lastSz: lastSz}
+		if cut != nil {
+			// The data ended within a rune, whose bytes were read as bad ones and
+			// passed: the rune whole may be one that ends the scalar, so it is read
+			// again from its first byte.
+			*kept = *cut
+		}
+	}
 done:
 	if i <= 0 {
 		return 0, ranOut, ErrYAMLPlain

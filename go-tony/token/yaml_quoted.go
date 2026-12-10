@@ -9,25 +9,55 @@ import (
 )
 
 func YAMLQuotedString(d []byte, pos *Pos) (*Token, int, error) {
+	tok, off, _, err := yamlQuotedFrom(d, pos, &yamlQuotedScan{})
+	return tok, off, err
+}
+
+// yamlQuotedScan is how far the YAML quoted string beginning at absolute offset abs has been
+// scanned: i is where the scan takes up, out the value read so far, and esc and lead the
+// state it stood in there. The zero value is a scan not begun.
+type yamlQuotedScan struct {
+	ok   bool
+	abs  int
+	i    int
+	out  []byte
+	esc  bool
+	lead int
+}
+
+// yamlQuotedFrom is YAMLQuotedString taken up where an earlier scan of the same string, with
+// less of it in hand, stopped: st is what that scan left, and where this one leaves what it
+// finds if it runs out of d in its turn (ErrUnterminated, ErrPartialRune, or ranOut). A
+// string is read once however many times its buffer is refilled.
+//
+// ranOut says a single-quoted string was ended by a quote which is the last byte of d: with
+// more data to come that quote may be the first of a doubled one, and only the caller knows
+// whether more can come.
+func yamlQuotedFrom(d []byte, pos *Pos, st *yamlQuotedScan) (tok *Token, off int, ranOut bool, err error) {
 	if len(d) == 0 {
-		return nil, -1, errors.New("invalid")
+		return nil, -1, false, errors.New("invalid")
 	}
 	quoteChar := rune(d[0])
 	switch quoteChar {
 	case '\'':
-		return yamlSingleQuoted(d, pos)
+		return yamlSingleQuoted(d, pos, st)
 	case '"':
-		return yamlDoubleQuoted(d, pos)
+		tok, off, err = yamlDoubleQuoted(d, pos, st)
+		return tok, off, false, err
 	default:
-		return nil, 0, errors.New("invalid")
+		return nil, 0, false, errors.New("invalid")
 	}
 }
 
-func yamlSingleQuoted(d []byte, pos *Pos) (*Token, int, error) {
-	i := 0
-	esc := false
+func yamlSingleQuoted(d []byte, pos *Pos, st *yamlQuotedScan) (*Token, int, bool, error) {
+	if !st.ok || st.i > len(d) {
+		*st = yamlQuotedScan{ok: true, abs: st.abs, out: []byte{}}
+	}
+	i := st.i
+	esc := st.esc
 	n := len(d)
-	res := []byte{}
+	res := st.out
+	ranOut := false
 Loop:
 	for i < n {
 		c := d[i]
@@ -54,20 +84,33 @@ Loop:
 			res = append(res, c)
 		}
 	}
+	// Fallen out of the loop: d ended. On a quote (esc), the string ends here unless the
+	// next byte, not yet in hand, doubles it: a later scan takes up at that quote.
+	if esc {
+		ranOut = true
+		st.i, st.esc, st.out = n-1, false, res
+	} else {
+		st.i, st.esc, st.out = n, false, res
+	}
 done:
 	if !esc {
-		return nil, 0, fmt.Errorf("%w '", ErrUnterminated)
+		return nil, 0, false, fmt.Errorf("%w '", ErrUnterminated)
 	}
-	return litOrString(res, pos), i, nil
+	return litOrString(res, pos), i, ranOut, nil
 }
 
-func yamlDoubleQuoted(d []byte, pos *Pos) (*Token, int, error) {
-	i := 1
+func yamlDoubleQuoted(d []byte, pos *Pos, st *yamlQuotedScan) (*Token, int, error) {
+	if !st.ok || st.i > len(d) {
+		*st = yamlQuotedScan{ok: true, abs: st.abs, i: 1, out: []byte{'"'}, lead: -1}
+	}
+	i := st.i
 	n := len(d)
-	dst := []byte{'"'}
-	esc := false
-	leadingWhite := -1
+	dst := st.out
+	esc := st.esc
+	leadingWhite := st.lead
 	for i < n {
+		// Where a later scan takes up if this rune, or the escape it ends, is not all here.
+		*st = yamlQuotedScan{ok: true, abs: st.abs, i: i, out: dst, esc: esc, lead: leadingWhite}
 		r, sz := utf8.DecodeRune(d[i:])
 		i += sz
 		switch r {
@@ -150,7 +193,18 @@ func yamlDoubleQuoted(d []byte, pos *Pos) (*Token, int, error) {
 				// one-byte buffer: `"\u00e9"` panicked with an index out of
 				// range, and with a longer prefix decoded to garbage instead.
 				width := map[rune]int{'x': 2, 'u': 4, 'U': 8}[r]
-				if i+width >= n || !allHex(d[i:i+width]) {
+				if i+width >= n {
+					// The digits, or the quote which must follow them, are past the end
+					// of d. If what is here is good so far the string is unterminated,
+					// which a caller with more data coming reads as "ask again": answered
+					// as a bad escape, an escape which met a read boundary failed a
+					// document that was good.
+					if !allHex(d[i:min(i+width, n)]) {
+						return nil, 0, ErrBadEscape
+					}
+					return nil, 0, fmt.Errorf(`%w "`, ErrUnterminated)
+				}
+				if !allHex(d[i : i+width]) {
 					return nil, 0, ErrBadEscape
 				}
 				cp, err := strconv.ParseUint(string(d[i:i+width]), 16, 32)
@@ -177,6 +231,7 @@ func yamlDoubleQuoted(d []byte, pos *Pos) (*Token, int, error) {
 	// as "the quote may be in the next read" and a whole document reads as the
 	// error it is.  Returned as a complete string, `a: "no closing quote` was
 	// accepted with the rest of the line as its value (75g1kbpdh12krs09gdn0).
+	*st = yamlQuotedScan{ok: true, abs: st.abs, i: i, out: dst, esc: esc, lead: leadingWhite}
 	return nil, 0, fmt.Errorf(`%w "`, ErrUnterminated)
 done:
 	return &Token{Type: TString, Pos: pos, Bytes: dst}, i, nil
