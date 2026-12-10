@@ -267,10 +267,10 @@ func TestTokenSource_ShortTokensAreReadAFloorAtATime(t *testing.T) {
 }
 
 // One long string against the same bytes as strings of 4 KB, each from a reader
-// with everything to give and from one giving 4 KB a Read.  The long string
-// behind the capped reader is still scanned once per Read: asking for more does
-// not make a reader return more, and that case waits on scans which resume
-// where they stopped.
+// with everything to give and from one giving 4 KB a Read.  Asking for more
+// does not make a reader return more, so the long string behind the capped
+// reader is the case for scans which resume where they stopped
+// (Tokenizer.scanQuoted): without them it is scanned once per Read.
 
 const benchRefillSize = 2 << 20
 

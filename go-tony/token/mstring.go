@@ -12,12 +12,33 @@ import (
 // before them cannot answer it -- and answering "no continuation" there split
 // one multiline string into two separate strings, with no error: a value silently
 // different from the same bytes read whole (75g1kbpdh12krs09gdn0).
-func mString(d []byte, start, indent int, posDoc *PosDoc, more bool) ([]Token, int, error) {
+//
+// scan is how each quoted string is scanned: bsEscQuoted, or a tokenizer's scan which
+// remembers how far it got (Tokenizer.scanQuoted), told the absolute offset the string
+// begins at.
+//
+// kept, where it is not nil, is what an earlier scan of this same string found before it ran
+// out of data, and where this one leaves what it finds: the strings found whole, with their
+// comments, and where the next begins. The scan takes up there, so a string of many lines
+// has each read once however often it is asked for again, where reading every line again
+// at every refill cost the square of their number.
+func mString(d []byte, start, indent int, posDoc *PosDoc, more bool, scan func(d []byte, abs int) (int, error), kept *mStringScan) ([]Token, int, error) {
 	i := 0
 	n := len(d)
 	res := []Token{}
+	if kept != nil && kept.ok && kept.abs == start && kept.i <= n {
+		// The kept tokens themselves, not a copy of them, which at every refill would cost
+		// the square of their number: this scan appends past them, and what it appends is
+		// either kept in its turn or, past what is kept, written over by the next scan.
+		i, res = kept.i, kept.toks
+	}
 	for i < n {
-		toks, off, err := mStringOne(d[i:], start+i, indent, posDoc)
+		if kept != nil {
+			// What stands at the head of each string: everything before it is settled, its
+			// comment and whether another follows read with the bytes to answer in hand.
+			*kept = mStringScan{ok: true, abs: start, i: i, toks: res}
+		}
+		toks, off, err := mStringOne(d[i:], start+i, indent, posDoc, scan)
 		if err != nil {
 			// Keep err in the chain. The caller tests it for ErrUnterminated
 			// to decide whether the string merely runs past the end of the
@@ -48,6 +69,16 @@ func mString(d []byte, start, indent int, posDoc *PosDoc, more bool) ([]Token, i
 		i += x
 	}
 	return msMergeToks(res), i, nil
+}
+
+// mStringScan is what a scan of the multiline string beginning at absolute offset abs found
+// before it ran out of data: toks, the tokens of the strings found whole, and i, where the
+// next string begins.
+type mStringScan struct {
+	ok   bool
+	abs  int
+	i    int
+	toks []Token
 }
 
 // checkCommentOnSameLine checks if there's a comment immediately after the current position
@@ -186,12 +217,12 @@ func msMergeToks(toks []Token) []Token {
 	return append([]Token{*strTok}, comments...)
 }
 
-func mStringOne(d []byte, start, indent int, posDoc *PosDoc) ([]Token, int, error) {
+func mStringOne(d []byte, start, indent int, posDoc *PosDoc, scan func(d []byte, abs int) (int, error)) ([]Token, int, error) {
 	if len(d) < 2 {
 		return nil, 0, NewTokenizeErr(
 			fmt.Errorf("%w quoted string", ErrUnterminated), posDoc.Pos(start))
 	}
-	off, err := bsEscQuoted(d)
+	off, err := scan(d, start)
 	if err != nil {
 		// Return error as-is - let caller handle streaming mode conversion
 		return nil, 0, err

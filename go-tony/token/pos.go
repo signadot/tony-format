@@ -2,6 +2,7 @@ package token
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 )
@@ -24,10 +25,11 @@ type PosDoc struct {
 	start int
 }
 
+// nl records the newline at offset i, once, and keeps the table in order. A scan retried
+// with more data meets the newlines of its token again, and one which looks ahead records
+// newlines the tokenizer comes to later: appended whenever met, they stood in the table
+// twice and out of order, and every token after stood on a line further down than its own.
 func (p *PosDoc) nl(i int) {
-	if len(p.n) > 0 && p.n[len(p.n)-1] == i {
-		return
-	}
 	// In streaming mode, p.d is empty - skip validation
 	// In non-streaming mode, validate if document is available
 	if len(p.d) > 0 {
@@ -35,7 +37,15 @@ func (p *PosDoc) nl(i int) {
 			panic("zsk")
 		}
 	}
-	p.n = append(p.n, i)
+	if len(p.n) == 0 || p.n[len(p.n)-1] < i {
+		p.n = append(p.n, i)
+		return
+	}
+	at := sort.SearchInts(p.n, i)
+	if at < len(p.n) && p.n[at] == i {
+		return
+	}
+	p.n = slices.Insert(p.n, at, i)
 }
 
 func (p *PosDoc) LineCol(off int) (int, int) {

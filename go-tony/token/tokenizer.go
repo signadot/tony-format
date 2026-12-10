@@ -35,6 +35,10 @@ type Tokenizer struct {
 	// Last token (for context, e.g., multiline string detection)
 	lastToken *Token
 
+	// resumes is what the scans of the token being read found, so that a scan
+	// retried with more data takes up where the last stopped.
+	resumes resumes
+
 	// Non-streaming mode
 	doc    []byte // full document (non-streaming only)
 	docPos int    // position in doc (non-streaming only)
@@ -271,14 +275,95 @@ func (t *Tokenizer) extractTrailingWhitespace(data []byte) []byte {
 // may continue in the next read.  Reading it as complete chopped every scalar
 // which met a read boundary (75g1kbpdh12krs09gdn0).
 func (t *Tokenizer) yamlPlainAt(d []byte, off int) (int, error) {
-	sz, ranOut, err := yamlPlainRun(d, t.ts, off, t.posDoc)
+	more := t.reader != nil && !t.drained
+	var kept *plainScan
+	if more {
+		kept = &t.resumes.plain
+	}
+	sz, ranOut, err := yamlPlainRun(d, t.ts, off, t.posDoc, kept)
 	if err != nil {
+		t.resumes.plain = plainScan{}
 		return 0, err
 	}
-	if ranOut && t.reader != nil && !t.drained {
+	if ranOut && more {
 		return 0, io.EOF
 	}
+	t.resumes.plain = plainScan{}
 	return sz, nil
+}
+
+// resumes is what the scans of the token being read found, kept while the token
+// waits on more data so that the next attempt takes up where the last stopped.
+//
+// A TOKEN THE BUFFER DOES NOT YET HOLD WHOLE IS READ AGAIN FROM ITS START once
+// the buffer has grown (TokenizeOne answers io.EOF, and is called again), and a
+// scan from the start each time scans the token as many times as it took refills
+// to hold it: the square of its length, behind a reader which gives a few
+// kilobytes a Read. The bytes at an absolute offset do not change, so what a scan
+// found of them holds, and each of these is told the offset it is about and is
+// used only for that one. All of it is dropped when the token is read or
+// refused (forget), so it never outlives the token it is of.
+type resumes struct {
+	quoted quotedScan     // the quoted string still arriving
+	mstr   mStringScan    // the multiline string still arriving: its strings found whole
+	mlit   mLitScan       // the multiline literal still arriving: its lines found whole
+	yaml   yamlQuotedScan // the YAML quoted string still arriving, and its value so far
+	plain  plainScan      // the plain scalar still arriving
+	tag    tagScan        // the tag still arriving
+}
+
+// tagScan is how far the tag beginning at absolute offset abs has been scanned: at is the
+// offset within the tag where the scan takes up, depth the parens open there.
+type tagScan struct {
+	ok    bool
+	abs   int
+	at    int
+	depth int
+}
+
+// forget drops what was kept of the token just read or refused.
+func (t *Tokenizer) forget() { t.resumes = resumes{} }
+
+// quotedScan is how far the quoted string beginning at absolute offset abs has
+// been scanned: at is where the scan takes up, escaped the state it stood in
+// there, or, done, at is the string's whole length.
+type quotedScan struct {
+	ok      bool
+	abs     int
+	at      int
+	escaped bool
+	done    bool
+}
+
+// scanQuoted is bsEscQuoted of d, the quoted string beginning at absolute offset
+// abs, which remembers how far it got (resumes): the next scan of the same
+// string begins where this one stopped, and one found whole is not scanned
+// again. One string is kept, the last scanned: the strings before it in a
+// multiline string are kept by that (mStringScan).
+//
+// Only while data can still arrive: with none to come, a scan is the last of its
+// string and there is nothing to keep.
+func (t *Tokenizer) scanQuoted(d []byte, abs int) (int, error) {
+	if t.reader == nil || t.drained {
+		return bsEscQuoted(d)
+	}
+	from, escaped := 1, false
+	if s := t.resumes.quoted; s.ok && s.abs == abs && s.at <= len(d) {
+		if s.done {
+			return s.at, nil
+		}
+		from, escaped = s.at, s.escaped
+	}
+	n, at, esc, err := bsEscQuotedFrom(d, from, escaped)
+	switch {
+	case err == nil:
+		t.resumes.quoted = quotedScan{ok: true, abs: abs, at: n, done: true}
+	case t.needsMoreData(err):
+		t.resumes.quoted = quotedScan{ok: true, abs: abs, at: at, escaped: esc}
+	default:
+		t.resumes.quoted = quotedScan{}
+	}
+	return n, err
 }
 
 // needsMoreData reports whether a scan failed only because the buffer ran out
@@ -444,13 +529,31 @@ func (t *Tokenizer) TokenizeOne(data []byte, pos int, bufferStartOffset int64) (
 
 	case '"', '\'':
 		if t.opt.format == format.YAMLFormat {
-			tok, off, err := YAMLQuotedString(data[pos:], t.posDoc.Pos(int(absOffset)))
+			more := t.reader != nil && !t.drained
+			st := &yamlQuotedScan{}
+			if more {
+				// What an earlier scan of this string read is kept, and this one takes
+				// up there: read from its quote at every refill, a long string cost
+				// the square of its length.
+				st = &t.resumes.yaml
+				if !st.ok || st.abs != int(absOffset) {
+					*st = yamlQuotedScan{abs: int(absOffset)}
+				}
+			}
+			tok, off, ranOut, err := yamlQuotedFrom(data[pos:], t.posDoc.Pos(int(absOffset)), st)
 			if err != nil {
 				if t.needsMoreData(err) {
 					return nil, 0, io.EOF // the closing quote may be in the next read
 				}
+				t.forget()
 				return nil, 0, NewTokenizeErr(err, t.posDoc.Pos(int(absOffset)))
 			}
+			if ranOut && more {
+				// The quote which ended it is the last byte in hand: the next may
+				// double it, and the string go on.
+				return nil, 0, io.EOF
+			}
+			t.forget()
 			tok.Pos = t.posDoc.Pos(int(absOffset))
 			t.ts.hasValue = true
 			return []Token{*tok}, off, nil
@@ -464,26 +567,35 @@ func (t *Tokenizer) TokenizeOne(data []byte, pos int, bufferStartOffset int64) (
 			}
 			if indent != -1 {
 				// multiline enabled string - returns multiple tokens
-				toks, off, err := mString(data[pos:], int(absOffset), indent, t.posDoc, t.reader != nil && !t.drained)
+				more := t.reader != nil && !t.drained
+				var kept *mStringScan
+				if more {
+					kept = &t.resumes.mstr
+				}
+				toks, off, err := mString(data[pos:], int(absOffset), indent, t.posDoc, more, t.scanQuoted, kept)
 				if err != nil {
 					if t.needsMoreData(err) {
 						return nil, 0, io.EOF
 					}
+					t.forget()
 					return nil, 0, err
 				}
+				t.forget()
 				t.ts.hasValue = true
 				return toks, off, nil
 			}
 		}
 
-		j, err := bsEscQuoted(data[pos:])
+		j, err := t.scanQuoted(data[pos:], int(absOffset))
 		if err != nil {
 			if t.needsMoreData(err) {
 				return nil, 0, io.EOF
 			}
+			t.forget()
 			// j is the offset of the offending byte within the token.
 			return nil, 0, NewTokenizeErr(err, t.posDoc.Pos(int(absOffset)+j))
 		}
+		t.forget()
 		tok := Token{
 			Type:  TString,
 			Pos:   t.posDoc.Pos(int(absOffset)),
@@ -513,11 +625,17 @@ func (t *Tokenizer) TokenizeOne(data []byte, pos int, bufferStartOffset int64) (
 		// bracket in a kpath. An unmatched `(` never returns to 0 and the scan runs to
 		// whitespace as it always did.
 		depth := 0
+		// A tag still arriving is taken up where its last scan stopped.
+		if k := t.resumes.tag; k.ok && k.abs == int(absOffset) && pos+k.at <= n {
+			start, depth = pos+k.at, k.depth
+		}
+		t.resumes.tag = tagScan{}
 	tagScan:
 		for start < n {
 			r, sz := utf8.DecodeRune(data[start:])
 			if r == utf8.RuneError {
 				if t.reader != nil && !t.drained && partialRune(data[start:]) {
+					t.resumes.tag = tagScan{ok: true, abs: int(absOffset), at: start - pos, depth: depth}
 					return nil, 0, io.EOF // tag continues in the next read
 				}
 				return nil, 0, UnexpectedErr("bad utf8", t.posDoc.Pos(int(bufferStartOffset)+start))
@@ -548,6 +666,7 @@ func (t *Tokenizer) TokenizeOne(data []byte, pos int, bufferStartOffset int64) (
 			// it, so it may continue in the next read. Emitting it here cuts it
 			// at the refill boundary and re-tokenizes the tail as a separate
 			// literal — silently, since both halves are well formed.
+			t.resumes.tag = tagScan{ok: true, abs: int(absOffset), at: start - pos, depth: depth}
 			return nil, 0, io.EOF
 		}
 
@@ -601,13 +720,17 @@ func (t *Tokenizer) TokenizeOne(data []byte, pos int, bufferStartOffset int64) (
 		// the reader is drained the buffer holds the whole document and the
 		// literal ends where it ends.
 		if t.reader != nil && !t.drained {
-			sz, err = mLitStreaming(data[pos:], mIndent, t.posDoc, int(absOffset))
+			sz, err = mLitStreaming(data[pos:], mIndent, t.posDoc, int(absOffset), &t.resumes.mlit)
 		} else {
 			sz, err = mLit(data[pos:], mIndent, t.posDoc, int(absOffset))
 		}
 		if err != nil {
+			if err != io.EOF {
+				t.forget()
+			}
 			return nil, 0, err
 		}
+		t.forget()
 		idBytes := make([]byte, 0, sz+1)
 		idBytes = binary.AppendUvarint(idBytes, uint64(mIndent))
 		tok := Token{
