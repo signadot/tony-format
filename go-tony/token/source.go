@@ -271,20 +271,43 @@ func (ts *TokenSource) fillBuffer() error {
 	// The old array stays alive exactly as long as the tokens pointing into it,
 	// which is what makes this correct rather than merely lucky, and it is one
 	// allocation per compaction rather than one per token.
+	//
+	// A refill asks for at least as much as is pending.  A token the buffer does
+	// not yet hold whole is scanned again from its start after every refill, so
+	// refills of a fixed size scan a token of n bytes n/size times, which is
+	// quadratic in n.  Asking for what is pending doubles the token's share of
+	// the buffer each time the reader has that much to give, and the token is
+	// then scanned a logarithmic number of times.  It is still one Read, which
+	// returns what has arrived: nothing here waits for a buffer to fill.  A
+	// reader which gives less than it is asked for sets the number of scans
+	// itself, and that is not answered here.
+	pending := len(ts.buf) - ts.bufPos
+	want := max(pending, ts.bufferSize)
 	if ts.bufPos > ts.bufferSize && len(ts.buf) > ts.bufferSize*2 {
-		remaining := ts.buf[ts.bufPos:]
-		compacted := make([]byte, len(remaining), len(remaining)+ts.bufferSize)
-		copy(compacted, remaining)
+		compacted := make([]byte, pending, pending+want+ts.bufferSize)
+		copy(compacted, ts.buf[ts.bufPos:])
 		ts.buf = compacted
 		ts.bufStart += int64(ts.bufPos)
 		ts.bufPos = 0
+	} else if cap(ts.buf)-len(ts.buf) < max(pending/2, ts.bufferSize) {
+		// Too little room for a read worth a rescan of what is pending: a fresh
+		// array again, and for the same reason.  It is given room for more than
+		// this one read, so that a reader returning a little at a time does not
+		// have the buffer copied at every refill: at least a third of what is
+		// pending here is read before the next copy, and the copies add up to
+		// a constant times the bytes read.
+		grown := make([]byte, len(ts.buf), len(ts.buf)+want+ts.bufferSize)
+		copy(grown, ts.buf)
+		ts.buf = grown
 	}
 
-	// Read into buffer
-	readBuf := make([]byte, ts.bufferSize)
-	n, err := ts.reader.Read(readBuf)
+	// Read into the buffer's spare capacity.  Tokens alias the buffer only up to
+	// its length, so the bytes past it are under no token, and a reader is free
+	// to scribble on all of what it is handed.
+	room := min(cap(ts.buf)-len(ts.buf), want)
+	n, err := ts.reader.Read(ts.buf[len(ts.buf) : len(ts.buf)+room])
 	if n > 0 {
-		ts.buf = append(ts.buf, readBuf[:n]...)
+		ts.buf = ts.buf[:len(ts.buf)+n]
 	}
 	return err
 }
