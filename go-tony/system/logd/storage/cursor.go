@@ -74,8 +74,13 @@ func (p Presence) String() string {
 // Cursor is a read in progress: the events of the subtree at a path, in document order.
 // Presence answers before the first event. Close releases what the read holds and may be
 // called at any point; a cursor holds no lock between calls to Next.
+//
+// Presence can fail: answering it reads up to the first event, and the read can fail or
+// be cancelled (ReadContext) before it gets there. Its error is the read's, and the
+// Presence beside it means nothing. It answered Absent alone, so a read that failed before
+// its first event said the path held nothing (k5cvkasah12ks2p445ng).
 type Cursor interface {
-	Presence() Presence
+	Presence() (Presence, error)
 	Next() (*stream.Event, error) // io.EOF at the end
 	Close() error
 }
@@ -353,7 +358,7 @@ func eventSize(ev *stream.Event) int64 {
 // absentCursor is a read that found nothing.
 type absentCursor struct{}
 
-func (absentCursor) Presence() Presence           { return Absent }
+func (absentCursor) Presence() (Presence, error)  { return Absent, nil }
 func (absentCursor) Next() (*stream.Event, error) { return nil, io.EOF }
 func (absentCursor) Close() error                 { return nil }
 
@@ -363,7 +368,7 @@ type sliceCursor struct {
 	i      int
 }
 
-func (c *sliceCursor) Presence() Presence { return presenceOf(c.events) }
+func (c *sliceCursor) Presence() (Presence, error) { return presenceOf(c.events), nil }
 
 func (c *sliceCursor) Next() (*stream.Event, error) {
 	if c.i >= len(c.events) {
@@ -405,7 +410,7 @@ type foldCursor struct {
 	ctx    context.Context // the read's: done stops the fold as Close does, with ctx's error
 
 	peeked   []stream.Event // events read for Presence and not yet handed out
-	peekErr  error
+	peekErr  error          // what Next answers once peeked is handed out: io.EOF, or the read's failure
 	presence Presence
 	known    bool
 
@@ -479,9 +484,9 @@ func (c *foldCursor) next() (*stream.Event, error) {
 	return &ev, nil
 }
 
-func (c *foldCursor) Presence() Presence {
+func (c *foldCursor) Presence() (Presence, error) {
 	if c.known {
-		return c.presence
+		return c.presence, c.presenceErr()
 	}
 	c.known = true
 	for {
@@ -489,15 +494,24 @@ func (c *foldCursor) Presence() Presence {
 		if err != nil {
 			c.peekErr = err
 			c.presence = presenceOf(c.peeked)
-			return c.presence
+			return c.presence, c.presenceErr()
 		}
 		c.peeked = append(c.peeked, *ev)
 		if ev.Type == stream.EventHeadComment || ev.Type == stream.EventLineComment {
 			continue
 		}
 		c.presence = presenceOf(c.peeked)
-		return c.presence
+		return c.presence, nil
 	}
+}
+
+// presenceErr is the failure Presence ran into, if it ran into one: the end of the read
+// is an answer, and anything else is not.
+func (c *foldCursor) presenceErr() error {
+	if c.peekErr == nil || c.peekErr == io.EOF {
+		return nil
+	}
+	return c.peekErr
 }
 
 func (c *foldCursor) Next() (*stream.Event, error) {
@@ -602,7 +616,7 @@ func Rooted(c Cursor, kp string) Cursor {
 
 type errCursor struct{ err error }
 
-func (e errCursor) Presence() Presence           { return Absent }
+func (e errCursor) Presence() (Presence, error)  { return Absent, e.err }
 func (e errCursor) Next() (*stream.Event, error) { return nil, e.err }
 func (e errCursor) Close() error                 { return nil }
 
@@ -614,15 +628,20 @@ type rootedCursor struct {
 	inEOF  bool
 }
 
-func (r *rootedCursor) Presence() Presence {
-	if r.inner.Presence() == Absent {
-		return Absent
+func (r *rootedCursor) Presence() (Presence, error) {
+	p, err := r.inner.Presence()
+	if err != nil || p == Absent {
+		return Absent, err
 	}
-	return Present
+	return Present, nil
 }
 
 func (r *rootedCursor) Next() (*stream.Event, error) {
-	if r.inner.Presence() == Absent {
+	p, err := r.inner.Presence()
+	if err != nil {
+		return nil, err
+	}
+	if p == Absent {
 		return nil, io.EOF
 	}
 	if r.opened < 2*len(r.names) {

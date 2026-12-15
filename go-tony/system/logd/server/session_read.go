@@ -250,7 +250,11 @@ func (s *Session) encodedMatch(id *string, path string, commit int64, reportPath
 		return err
 	}
 	defer c.Close()
-	if c.Presence() == storage.Absent {
+	p, err := c.Presence()
+	if err != nil {
+		return err
+	}
+	if p == storage.Absent {
 		return s.classifyAbsent(path, commit)
 	}
 	frame := &budgetedFrame{budget: s.readBudget}
@@ -403,7 +407,12 @@ func (s *Session) readValueAt(ctx context.Context, path string, commit int64) (*
 	if err != nil {
 		return nil, err
 	}
-	if c.Presence() == storage.Absent {
+	p, err := c.Presence()
+	if err != nil {
+		c.Close()
+		return nil, err
+	}
+	if p == storage.Absent {
 		c.Close()
 		return nil, s.classifyAbsent(path, commit)
 	}
@@ -495,8 +504,8 @@ func (s *Session) iterTypeAt(path string, commit int64) (string, error) {
 		return "", err
 	}
 	defer c.Close()
-	if c.Presence() == storage.Absent {
-		return "", nil
+	if p, err := c.Presence(); err != nil || p == storage.Absent {
+		return "", err
 	}
 	for {
 		ev, err := c.Next()

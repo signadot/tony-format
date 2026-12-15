@@ -129,8 +129,11 @@ func TestAbsentPathAnswersAsTheDocumentWould(t *testing.T) {
 				if err != nil {
 					t.Fatalf("read at %q: %s", path, err)
 				}
-				pres := c.Presence()
+				pres, err := c.Presence()
 				c.Close()
+				if err != nil {
+					t.Fatalf("presence at %q: %s", path, err)
+				}
 				if pres != storage.Absent {
 					t.Fatalf("the read at %q found %s", path, pres)
 				}

@@ -99,8 +99,8 @@ func TestRootReadIsACursorAtTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Presence() != Present {
-		t.Fatalf("root presence %s", c.Presence())
+	if p, err := c.Presence(); err != nil || p != Present {
+		t.Fatalf("root presence %s, %v", p, err)
 	}
 	events := 0
 	for {

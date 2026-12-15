@@ -42,7 +42,7 @@ own writes folded last; that is one more source in the same fold, which is what
 ## What a cursor is, and why it is bounded
 
     type Cursor interface {
-        Presence() Presence               // before any event, and Absent means none follow
+        Presence() (Presence, error)      // before any event, and Absent means none follow
         Next() (*stream.Event, error)     // io.EOF at the end
         Close() error
     }
@@ -108,6 +108,10 @@ prerequisite 2 landing on this interface: absent is not null, structurally, so t
 that collapses them cannot be written. `AbsentSpineAt` -- "no read at all: the index proves
 the path was never written" -- stops being an entry point and becomes what a cursor answers
 when the index proves it, without opening the log.
+
+`Presence()` can fail, and says so. Answering it reads up to the first event, and a read can
+fail or be cancelled before it gets there; with no error to answer, that read said Absent,
+and a cancelled watch read reported its path empty (k5cvkasah12ks2p445ng).
 
 ## The two wrappers, and the one that costs
 

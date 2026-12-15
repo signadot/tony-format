@@ -249,7 +249,11 @@ func (s *Storage) snapshotPath(at int64, kp string) error {
 		return err
 	}
 	defer c.Close()
-	if c.Presence() == Absent {
+	p, err := c.Presence()
+	if err != nil {
+		return err
+	}
+	if p == Absent {
 		s.readStats.snapAbsent.Add(1)
 		return nil
 	}

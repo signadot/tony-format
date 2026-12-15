@@ -120,6 +120,11 @@ func waitFor(t *testing.T, cond func() bool, what string) {
 // the unwatch lands while it runs: it stops at the next delta, says nothing more -- no
 // replay-complete, and no ended event, since the client was answered by the unwatch --
 // and a read under the watch's context answers that it was cancelled.
+//
+// The read is asked twice: with writes since the last snapshot, where it stops between
+// the writes it projects, and with a snapshot at the head and nothing after it, where it
+// stops in the fold before its first event. There a cancelled read answered that the
+// path held nothing, about half the time, since Presence had no error to answer with.
 func TestUnwatchEndsAReplay(t *testing.T) {
 	store, err := storage.Open(t.TempDir(), nil)
 	if err != nil {
@@ -138,8 +143,17 @@ func TestUnwatchEndsAReplay(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := session.readValueAt(cancelled, "a", head); !errors.Is(err, context.Canceled) {
-		t.Errorf("a read under a cancelled context answered %v, want it cancelled", err)
+	for _, at := range []string{"writes since the snapshot", "a snapshot at the head"} {
+		if at == "a snapshot at the head" {
+			if err := store.SwitchDLog(); err != nil {
+				t.Fatalf("snapshot: %s", err)
+			}
+		}
+		for range 20 {
+			if _, err := session.readValueAt(cancelled, "a", head); !errors.Is(err, context.Canceled) {
+				t.Fatalf("with %s, a read under a cancelled context answered %v, want it cancelled", at, err)
+			}
+		}
 	}
 
 	from := int64(1)

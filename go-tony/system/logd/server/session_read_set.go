@@ -273,7 +273,8 @@ func (s *Session) pathExists(path string, commit int64) (bool, error) {
 		return false, err
 	}
 	defer c.Close()
-	return c.Presence() != storage.Absent, nil
+	p, err := c.Presence()
+	return err == nil && p != storage.Absent, err
 }
 
 // patternSelected reads what the pattern left: whether this member belongs to the set.

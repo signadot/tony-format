@@ -327,8 +327,8 @@ func (s *Storage) kindByRead(commit int64, scopeID *string, kp string) (*ir.Node
 		return nil, err
 	}
 	defer cur.Close()
-	if cur.Presence() == Absent {
-		return nil, nil
+	if p, err := cur.Presence(); err != nil || p == Absent {
+		return nil, err
 	}
 	return firstValue(cursorReader{cur})
 }
