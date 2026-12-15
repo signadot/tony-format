@@ -4,7 +4,7 @@ On signadot's staging (go-tony v0.0.256), every `FromCommit` watch replay starts
 
 viff's reconciler watches `viff` itself, the whole instance, with `NoInit`, and reads only each event's patch (`LogdStore.Since` asked with no patterns: "the state is not read"). So each window refill makes docd build the entire instance at an old commit, which the client never sees.
 
-This is the expensive read in the stalls described in the companion issue (abandoned replay reads aren't cancelled). When docd snapshots just above the commit a lagging reconciler is stuck on, that read's base and patches are in the file being compacted, and it can't finish inside the client's 15s budget.
+This is the expensive read in the stalls described in k5cvkasah12ks2p445ng (abandoned replay reads aren't cancelled). When docd snapshots just above the commit a lagging reconciler is stuck on, that read's base and patches are in the file being compacted, and it can't finish inside the client's 15s budget.
 
 ## The question, before any change
 
@@ -24,5 +24,5 @@ If none of these is clean, the cancellation issue plus viff-side fixes (bounding
 
 ## Related
 
-- The companion issue: a dropped watch doesn't cancel its replay's read.
+- k5cvkasah12ks2p445ng: a dropped watch doesn't cancel its replay's read.
 - ym5vx3z2 and yr5vx3z2 (compaction cost).
