@@ -42,7 +42,7 @@ own writes folded last; that is one more source in the same fold, which is what
 ## What a cursor is, and why it is bounded
 
     type Cursor interface {
-        Presence() Presence               // before any event, and Absent means none follow
+        Presence() (Presence, error)      // before any event, and Absent means none follow
         Next() (*stream.Event, error)     // io.EOF at the end
         Close() error
     }
@@ -109,6 +109,10 @@ that collapses them cannot be written. `AbsentSpineAt` -- "no read at all: the i
 the path was never written" -- stops being an entry point and becomes what a cursor answers
 when the index proves it, without opening the log.
 
+`Presence()` can fail, and says so. Answering it reads up to the first event, and a read can
+fail or be cancelled before it gets there; with no error to answer, that read said Absent,
+and a cancelled watch read reported its path empty (k5cvkasah12ks2p445ng).
+
 ## The two wrappers, and the one that costs
 
     Rooted(c Cursor, kp KPath) Cursor     // emits kp's ancestors as opens, then c
@@ -163,6 +167,12 @@ projected to kp -- the same object a replay reads, not a second delta built from
 merged patch (4wpqh7t2h12ks1fvj5n0). A watch is `Read(at, view, kp)` for where to start and
 then `Deltas(at+1, view, kp)`, both rooted at the watched path, which is
 rg5nd1psh12kse7dddn0 answered by there being one rooting rather than two.
+
+A read can be stopped. `ReadContext(ctx, at, view, kp)` is `Read` under a context, checked
+between the writes it projects and between the events it folds, and a cursor whose context is
+done answers its error. A watch makes every read under a context that ends with the watch, and
+checks it between deltas, so a client that gives up on a replay stops what the replay costs
+(k5cvkasah12ks2p445ng).
 
 ## What holds the property
 

@@ -1,7 +1,10 @@
 package server
 
 import (
+	"context"
+	"errors"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,5 +110,107 @@ func waitFor(t *testing.T, cond func() bool, what string) {
 			t.Fatalf("waited 2s for %s", what)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// An unwatch ends a replay in progress, and the reads it makes. viff's reconciler drops a
+// replay at its budget and asks again; each abandoned one went on seeding the whole
+// instance and walking its range to the end, beside a compaction it slowed
+// (k5cvkasah12ks2p445ng). The replay here is held mid-range by a full outgoing buffer, so
+// the unwatch lands while it runs: it stops at the next delta, says nothing more -- no
+// replay-complete, and no ended event, since the client was answered by the unwatch --
+// and a read under the watch's context answers that it was cancelled.
+//
+// The read is asked twice: with writes since the last snapshot, where it stops between
+// the writes it projects, and with a snapshot at the head and nothing after it, where it
+// stops in the fold before its first event. There a cancelled read answered that the
+// path held nothing, about half the time, since Presence had no error to answer with.
+func TestUnwatchEndsAReplay(t *testing.T) {
+	store, err := storage.Open(t.TempDir(), nil)
+	if err != nil {
+		t.Fatalf("open: %s", err)
+	}
+	defer store.Close()
+	const n = 50
+	for i := range n {
+		narrowWrite(t, store, "a.e"+strconv.Itoa(i), "{n: "+strconv.Itoa(i)+"}")
+	}
+	head, _ := store.GetCurrentCommit()
+
+	hub := NewWatchHub()
+	session := NewSession("test", newMockConn(), &SessionConfig{Storage: store, Hub: hub, OutgoingBuffer: 1})
+	defer session.Close()
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, at := range []string{"writes since the snapshot", "a snapshot at the head"} {
+		if at == "a snapshot at the head" {
+			if err := store.SwitchDLog(); err != nil {
+				t.Fatalf("snapshot: %s", err)
+			}
+		}
+		for range 20 {
+			if _, err := session.readValueAt(cancelled, "a", head); !errors.Is(err, context.Canceled) {
+				t.Fatalf("with %s, a read under a cancelled context answered %v, want it cancelled", at, err)
+			}
+		}
+	}
+
+	from := int64(1)
+	id := "w"
+	watcher := NewWatcher("a", nil, &from, 16)
+	watcher.ID = &id
+	hub.Watch(watcher)
+	session.watches[watchKey(watcher.ID, watcher.Path)] = watcher
+
+	ended := make(chan struct{})
+	session.readWG.Add(1)
+	go func() {
+		defer close(ended)
+		session.openWatch(watcher.ID, watcher, true, true, &from, head, &from, &head)
+	}()
+	next := func() *api.SessionResponse {
+		select {
+		case o := <-session.outgoing:
+			return o.resp
+		case <-time.After(2 * time.Second):
+			t.Fatal("waited 2s for the watch to send")
+			return nil
+		}
+	}
+	if r := next(); r.Result == nil || r.Result.Watch == nil {
+		t.Fatalf("first response %+v, want the watch confirmed", r)
+	}
+	if r := next(); r.Event == nil || r.Event.Patch == nil {
+		t.Fatalf("second response %+v, want a replayed delta", r)
+	}
+
+	// What handleUnwatch does.
+	session.dropWatch(watcher)
+	hub.Unwatch(watcher)
+
+	patches := 1
+	for {
+		select {
+		case o := <-session.outgoing:
+			switch ev := o.resp.Event; {
+			case ev == nil:
+				t.Errorf("after the unwatch the watch sent %+v", o.resp)
+			case ev.Ended:
+				t.Errorf("after the unwatch the watch sent an ended event: %+v", ev)
+			case ev.ReplayComplete:
+				t.Error("the replay ran to its end after the unwatch")
+			default:
+				patches++
+			}
+			continue
+		case <-ended:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the replay did not stop after the unwatch")
+		}
+		break
+	}
+	if patches >= n-1 {
+		t.Errorf("the replay sent all %d of its deltas after the unwatch", patches)
 	}
 }

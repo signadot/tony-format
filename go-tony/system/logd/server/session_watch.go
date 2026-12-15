@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -185,6 +186,13 @@ func (s *Session) handleWatch(id *string, req *api.WatchRequest) {
 //
 // The slot is held through the opening picture, which is the read's memory, and given
 // back before the replay and the live stream, which last as long as the watch does.
+//
+// Every read the watch makes is made under a context that ends with the watch: an
+// unwatch, a failure, or the session going. A client that gives up on a watch -- viff's
+// reconciler drops a replay at its budget and asks again -- used to leave the replay
+// running to its end: its whole-instance seed, every delta in its range, and the sends,
+// one more each time the client asked again (k5cvkasah12ks2p445ng). Now the read stops at
+// its next record and the replay at its next delta.
 func (s *Session) openWatch(id *string, watcher *Watcher, waitIfAbsent, noInit bool,
 	fromCommit *int64, currentCommit int64, replayingFrom, replayingTo *int64) {
 	if !s.takeReadSlot() {
@@ -196,6 +204,17 @@ func (s *Session) openWatch(id *string, watcher *Watcher, waitIfAbsent, noInit b
 		s.readWG.Done()
 	})
 	defer release()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-watcher.Done:
+		case <-s.done:
+		case <-ctx.Done():
+		}
+		cancel()
+	}()
 
 	// An unwatch is served on the loop and can end the watch while it waits here. The watch
 	// request is still owed its one answer, and the answer is that it is not watching.
@@ -219,7 +238,7 @@ func (s *Session) openWatch(id *string, watcher *Watcher, waitIfAbsent, noInit b
 	}
 	head := &pathRead{commit: currentCommit}
 	if currentCommit != 0 && (!waitIfAbsent || (!noInit && startCommit == currentCommit)) {
-		head.node, head.err = s.readValueAt(watcher.Path, currentCommit)
+		head.node, head.err = s.readValueAt(ctx, watcher.Path, currentCommit)
 	}
 
 	// A watch that will be refused is refused HERE, before the confirmation, so that
@@ -262,7 +281,7 @@ func (s *Session) openWatch(id *string, watcher *Watcher, waitIfAbsent, noInit b
 	if noInit {
 		head = nil
 	}
-	s.forwardEvents(watcher, fromCommit, noInit, currentCommit, head, release)
+	s.forwardEvents(ctx, watcher, fromCommit, noInit, currentCommit, head, release)
 }
 
 // holds says watcher is still the session's watch under its key. An unwatch removes it.
@@ -307,6 +326,9 @@ type watchStream struct {
 	watcher *Watcher
 	path    string
 	scoped  bool
+
+	// ctx ends with the watch (openWatch), and every read the watch makes is made under it.
+	ctx context.Context
 
 	// A watch whose path has no value yet is the ordinary way to start watching
 	// something that does not exist. Say it once, quietly, and say so again when it
@@ -363,10 +385,11 @@ type watchStream struct {
 // head is the read openWatch took of the path at currentCommit, which is the initial state
 // when the watch starts there; nil when it took none. release gives back the read slot the
 // watch was opened in, which it holds through the initial state; nil when it holds none.
-func (s *Session) forwardEvents(watcher *Watcher, fromCommit *int64, noInit bool, currentCommit int64,
+func (s *Session) forwardEvents(ctx context.Context, watcher *Watcher, fromCommit *int64, noInit bool, currentCommit int64,
 	head *pathRead, release func()) {
 	w := &watchStream{
 		s:       s,
+		ctx:     ctx,
 		watcher: watcher,
 		path:    watcher.Path,
 		scoped:  watcher.Scope != nil, // the watch's scope, fixed when it was made
@@ -475,8 +498,17 @@ func (w *watchStream) accountFor(commit int64) {
 	}
 }
 
-// fail ends the watch, handing the client the resume point it has earned.
+// over says the watch has ended -- unwatched, failed, or its session gone -- so a read it
+// was making was stopped on purpose, and there is no one to tell about it.
+func (w *watchStream) over() bool { return w.ctx.Err() != nil }
+
+// fail ends the watch, handing the client the resume point it has earned. A watch that is
+// over already is not failed again: its client was answered when it ended, and the key it
+// was held under may hold another watch by now.
 func (w *watchStream) fail(code, format string, args ...any) {
+	if w.over() {
+		return
+	}
 	w.s.failWatch(w.watcher, code, fmt.Sprintf(format, args...), w.delivered)
 }
 
@@ -491,9 +523,12 @@ func (w *watchStream) sendInitialState(commit int64, head *pathRead) bool {
 		if head != nil && head.commit == commit {
 			state, err = head.node, head.err
 		} else {
-			state, err = w.s.readValueAt(w.path, commit)
+			state, err = w.s.readValueAt(w.ctx, w.path, commit)
 		}
 		if err != nil {
+			if w.over() {
+				return false
+			}
 			// A PathError says which of three things is true about the path, and they
 			// want three different volumes -- see PathErrorKind. Anything else is the
 			// read failing, which fails the watch.
@@ -535,8 +570,11 @@ func (w *watchStream) sendInitialState(commit int64, head *pathRead) bool {
 // at the start would fold that write into the base and drop its delta. Lazy seeding makes
 // every queued or live event a correct forward step.
 func (w *watchStream) seedAt(commit int64) bool {
-	prev, err := w.s.scopedDocAt(w.path, commit)
+	prev, err := w.s.scopedDocAt(w.ctx, w.path, commit)
 	if err != nil {
+		if w.over() {
+			return false
+		}
 		w.s.log.Error("failed to read watch base", "path", w.path, "commit", commit, "error", err)
 		w.fail(api.ErrCodeReplayFailed, "failed to read state at commit %d: %v", commit, err)
 		return false
@@ -577,8 +615,11 @@ func (w *watchStream) stepBaseline(commit int64, patch *ir.Node, author string, 
 		// An operator above the path states the whole value there, and what that leaves
 		// at the path is what a read at the path says.
 		var err error
-		next, err = w.s.scopedDocAt(w.path, commit)
+		next, err = w.s.scopedDocAt(w.ctx, w.path, commit)
 		if err != nil {
+			if w.over() {
+				return false
+			}
 			w.s.log.Error("failed to read state for watch", "path", w.path, "commit", commit, "error", err)
 			w.fail(api.ErrCodeReplayFailed, "failed to read state at commit %d: %v", commit, err)
 			return false
@@ -688,8 +729,11 @@ func (w *watchStream) step(commit int64, patch *ir.Node, scopeID *string, author
 // The recompute is a read at the path (scopedDocAt -> readValueAt), which narrows; see
 // watchStream for what that costs.
 func (w *watchStream) emitScoped(commit int64, author string) bool {
-	next, err := w.s.emitScopedDelta(w.watcher.ID, w.path, commit, w.prev, author)
+	next, err := w.s.emitScopedDelta(w.ctx, w.watcher.ID, w.path, commit, w.prev, author)
 	if err != nil {
+		if w.over() {
+			return false
+		}
 		w.s.log.Error("failed to read scoped state for watch", "path", w.path, "commit", commit, "error", err)
 		w.fail(api.ErrCodeReplayFailed, "failed to read scoped state at commit %d: %v", commit, err)
 		return false
@@ -701,8 +745,8 @@ func (w *watchStream) emitScoped(commit int64, author string) bool {
 }
 
 // errWatchEnded stops a streaming walk because the watch is already over: the step that
-// returned false has failed it and told the client why, and there is nothing left for the
-// caller to report.
+// returned false has failed it and told the client why, or the client unwatched it, and
+// there is nothing left for the caller to report.
 var errWatchEnded = errors.New("watch ended")
 
 // replay sends the deltas the client missed, from the commit it resumed at up to the one
@@ -730,8 +774,8 @@ func (w *watchStream) replay(from, to int64) bool {
 			return nil
 		})
 		switch {
-		case errors.Is(err, errWatchEnded):
-			// Already failed, and already told the client why.
+		case errors.Is(err, errWatchEnded) || w.over():
+			// Already over, and the client already told why.
 			return false
 		case errors.Is(err, storage.ErrReplayCompacted):
 			// The cursor predates the retained delta window, so the exact history it
@@ -865,8 +909,8 @@ drain:
 	return above == nil || w.take(above)
 }
 
-func (s *Session) emitScopedDelta(id *string, path string, commit int64, prev *ir.Node, author string) (*ir.Node, error) {
-	newDoc, err := s.scopedDocAt(path, commit)
+func (s *Session) emitScopedDelta(ctx context.Context, id *string, path string, commit int64, prev *ir.Node, author string) (*ir.Node, error) {
+	newDoc, err := s.scopedDocAt(ctx, path, commit)
 	if err != nil {
 		return prev, err
 	}
@@ -1055,7 +1099,8 @@ func (r *pathRead) absent(kp string) *PathError {
 }
 
 // eachDelta walks the commits in [from, to] that can reach the watched path, in the
-// session's view, handing each to fn -- one entry in hand at a time (storage.Deltas).
+// session's view, handing each to fn -- one entry in hand at a time (storage.Deltas). A
+// watch that ends partway stops the walk at the next entry, with errWatchEnded.
 func (w *watchStream) eachDelta(from, to int64, fn func(*storage.CommitNotification) error) error {
 	cur, err := w.s.storage.Deltas(from, to, w.s.scopeID(), w.path)
 	if err != nil {
@@ -1063,6 +1108,9 @@ func (w *watchStream) eachDelta(from, to int64, fn func(*storage.CommitNotificat
 	}
 	defer cur.Close()
 	for {
+		if w.over() {
+			return errWatchEnded
+		}
 		n, err := cur.Next()
 		if err == io.EOF {
 			return nil

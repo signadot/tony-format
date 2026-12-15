@@ -230,7 +230,12 @@ func (s *Session) retain(now time.Time, rule *api.RetainRule, t *retainTarget, b
 	if err != nil {
 		return nil, err
 	}
-	if c.Presence() == storage.Absent {
+	p, err := c.Presence()
+	if err != nil {
+		c.Close()
+		return nil, err
+	}
+	if p == storage.Absent {
 		c.Close()
 		return res, nil
 	}

@@ -359,8 +359,8 @@ func (s *Storage) childrenByStreaming(at int64, scopeID *string, kp, after strin
 		return err
 	}
 	defer c.Close()
-	if c.Presence() != Present {
-		return nil
+	if p, err := c.Presence(); err != nil || p != Present {
+		return err
 	}
 	depth := 0
 	var kind ChildKind // the value's own kind: what names its children

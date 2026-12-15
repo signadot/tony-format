@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -207,7 +208,7 @@ func (s *Session) sendSetMember(id *string, req *api.MatchRequest, spec api.Retu
 		}
 		return false, err
 	}
-	state, err := s.readValueAt(member, commit)
+	state, err := s.readValueAt(context.Background(), member, commit)
 	if err != nil {
 		if isAbsent(err) {
 			return false, nil
@@ -272,7 +273,8 @@ func (s *Session) pathExists(path string, commit int64) (bool, error) {
 		return false, err
 	}
 	defer c.Close()
-	return c.Presence() != storage.Absent, nil
+	p, err := c.Presence()
+	return err == nil && p != storage.Absent, err
 }
 
 // patternSelected reads what the pattern left: whether this member belongs to the set.

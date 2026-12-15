@@ -81,7 +81,7 @@ func presenceAt(s *Storage, kp string, commit int64, scopeID *string) (Presence,
 		return Absent, err
 	}
 	defer c.Close()
-	return c.Presence(), nil
+	return c.Presence()
 }
 
 // readPatchesInRange collects what Deltas walks. A test's range is small; a watch

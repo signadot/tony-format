@@ -277,7 +277,9 @@ func TestASnapshotOfAPathDeclinesWhatIsNotWorthTaking(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
-	c.Presence()
+	if _, err := c.Presence(); err != nil {
+		t.Fatalf("Presence: %v", err)
+	}
 	c.Close()
 	s.waitPathSnapshots()
 	if st := s.ReadStats(); st.PathSnapshots != 0 {
@@ -457,8 +459,8 @@ func TestADecodeHeavyReadFiresWhenIncompleteAndNotAtTheRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.Presence() != Present {
-			t.Fatal("jobs.j000001 is not present")
+		if p, err := c.Presence(); err != nil || p != Present {
+			t.Fatalf("jobs.j000001 is not present: %s, %v", p, err)
 		}
 		c.Close()
 		s.waitPathSnapshots()

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -243,12 +244,16 @@ func (s *Storage) snapshotPath(at int64, kp string) error {
 		return nil
 	}
 
-	c, err := s.openRead(at, nil, kp, time.Now(), false)
+	c, err := s.openRead(context.Background(), at, nil, kp, time.Now(), false)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
-	if c.Presence() == Absent {
+	p, err := c.Presence()
+	if err != nil {
+		return err
+	}
+	if p == Absent {
 		s.readStats.snapAbsent.Add(1)
 		return nil
 	}
