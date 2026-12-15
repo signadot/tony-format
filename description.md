@@ -30,4 +30,4 @@ The client side (viff) already closes the watch at its budget, so no protocol ch
 
 - ym5vx3z2: compaction rewrites the whole file and runs back to back.
 - yr5vx3z2: path snapshots are blocked for the whole of a compaction.
-- On the viff side: viff discards a timed-out replay's partial result and retries it unbounded and without backoff. That's filed separately.
+- On the viff side: viff discards a timed-out replay's partial result and retries it unbounded and without backoff. Not filed yet.
