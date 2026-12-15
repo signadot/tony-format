@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -158,7 +159,7 @@ func (s *Session) handleMatch(id *string, req *api.MatchRequest) {
 	// The value at the path, in the session's view. A bad segment is the client's path
 	// being wrong, not its data being missing: reporting it as not-found reads as
 	// "nothing there yet" and invites a retry that can never succeed.
-	state, err := s.readValueAt(path, commit)
+	state, err := s.readValueAt(context.Background(), path, commit)
 	if err != nil {
 		s.sendReadError(id, err, answered)
 		return
@@ -391,11 +392,14 @@ func writeEvent(enc *stream.Encoder, ev *stream.Event) error {
 // is ordinary, a field asked of a string is a disagreement about the document's shape --
 // and that is a fact about the nearest ancestor that IS there, answered from its first
 // event: an object, an array, a scalar. One event per ancestor tried, deepest first.
-func (s *Session) readValueAt(path string, commit int64) (*ir.Node, error) {
+//
+// ctx stops the read between records (storage.ReadContext): a watch's reads stop when
+// the watch ends.
+func (s *Session) readValueAt(ctx context.Context, path string, commit int64) (*ir.Node, error) {
 	if commit == 0 {
 		return nil, s.classifyAbsent(path, commit)
 	}
-	c, err := s.storage.Read(commit, s.scopeID(), path)
+	c, err := s.storage.ReadContext(ctx, commit, s.scopeID(), path)
 	if err != nil {
 		return nil, err
 	}
@@ -560,11 +564,11 @@ func joinKPathSegments(segs []string) string {
 // the path resolves to nothing -- including at commit 0, where there is no document. The
 // scoped watch compares presence as well as value, so absence is not turned into a null
 // here (api/state.go).
-func (s *Session) scopedDocAt(path string, commit int64) (*ir.Node, error) {
+func (s *Session) scopedDocAt(ctx context.Context, path string, commit int64) (*ir.Node, error) {
 	if commit == 0 {
 		return nil, nil
 	}
-	node, err := s.readValueAt(path, commit)
+	node, err := s.readValueAt(ctx, path, commit)
 	var pe *PathError
 	if errors.As(err, &pe) {
 		return nil, nil

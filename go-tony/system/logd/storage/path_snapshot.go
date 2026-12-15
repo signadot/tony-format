@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -243,7 +244,7 @@ func (s *Storage) snapshotPath(at int64, kp string) error {
 		return nil
 	}
 
-	c, err := s.openRead(at, nil, kp, time.Now(), false)
+	c, err := s.openRead(context.Background(), at, nil, kp, time.Now(), false)
 	if err != nil {
 		return err
 	}

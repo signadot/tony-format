@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -89,6 +90,13 @@ var ErrBudget = errors.New("read exceeds its budget")
 // A read at a path the index can prove was never written opens no log file at all: the
 // spine proves it, and Presence answers Absent from that proof.
 func (s *Storage) Read(at int64, scopeID *string, kp string) (Cursor, error) {
+	return s.ReadContext(context.Background(), at, scopeID, kp)
+}
+
+// ReadContext is Read, stopped when ctx is done: between the writes it projects, and
+// between the events it folds, so a read nobody will take stops costing anything at the
+// next record rather than running to its end. The cursor then answers ctx's error.
+func (s *Storage) ReadContext(ctx context.Context, at int64, scopeID *string, kp string) (Cursor, error) {
 	if _, err := kpath.Parse(kp); err != nil {
 		return nil, fmt.Errorf("read at %q: %w", kp, err)
 	}
@@ -104,7 +112,7 @@ func (s *Storage) Read(at int64, scopeID *string, kp string) (Cursor, error) {
 		s.readStats.noteBound(0, 0, seekProven, 0)
 		return absentCursor{}, nil
 	}
-	return s.openRead(at, scopeID, kp, started, true)
+	return s.openRead(ctx, at, scopeID, kp, started, true)
 }
 
 // provenAbsent says the index shows kp was never written: every step of the written
@@ -139,7 +147,7 @@ var errBlocked = errors.New("blocked above the path")
 
 // openRead is the read; trigger says whether it may schedule a snapshot at its path when
 // it is done (path_snapshot.go), which the read a snapshot is built from may not.
-func (s *Storage) openRead(at int64, scopeID *string, kp string, started time.Time, trigger bool) (Cursor, error) {
+func (s *Storage) openRead(ctx context.Context, at int64, scopeID *string, kp string, started time.Time, trigger bool) (Cursor, error) {
 	base, startCommit, seek, err := s.findSubtreeBaseReader(at, kp)
 	if err != nil {
 		return nil, err
@@ -149,6 +157,9 @@ func (s *Storage) openRead(at int64, scopeID *string, kp string, started time.Ti
 	var largest, tail, decoded int64
 	blockedAt := -1
 	project := func(seg index.LogSegment) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		entry, err := s.dLog.ReadEntryAt(dlog.LogFileID(seg.LogFile), seg.LogPosition, seg.LogFileGeneration)
 		if err != nil {
 			return fmt.Errorf("failed to read patch entry: %w", err)
@@ -192,7 +203,7 @@ func (s *Storage) openRead(at int64, scopeID *string, kp string, started time.Ti
 	}
 	if errors.Is(err, errBlocked) {
 		base.Close()
-		return s.readThroughAncestor(at, scopeID, kp, blockedAt, started, trigger)
+		return s.readThroughAncestor(ctx, at, scopeID, kp, blockedAt, started, trigger)
 	}
 	if err != nil {
 		base.Close()
@@ -206,7 +217,7 @@ func (s *Storage) openRead(at int64, scopeID *string, kp string, started time.Ti
 	if trigger {
 		after = s.afterRead(at, kp)
 	}
-	return newFoldCursor(base, projected, &s.readStats, kind, kp, started, largest, decoded, seek, tail, after), nil
+	return newFoldCursor(ctx, base, projected, &s.readStats, kind, kp, started, largest, decoded, seek, tail, after), nil
 }
 
 // projectScope folds the scope's term of a read at kp: what the scope has stated that
@@ -268,10 +279,10 @@ func (s *Storage) projectScope(at int64, scopeID, kp string, project func(index.
 // there. The ancestor at `depth` segments is read and navigated down: what results is
 // exactly what a read at kp means, and the ancestor's value is the intermediate the
 // bound admits, being what that write installed.
-func (s *Storage) readThroughAncestor(at int64, scopeID *string, kp string, depth int, started time.Time, trigger bool) (Cursor, error) {
+func (s *Storage) readThroughAncestor(ctx context.Context, at int64, scopeID *string, kp string, depth int, started time.Time, trigger bool) (Cursor, error) {
 	segs := kpath.SplitAll(kp)
 	prefix := joinSegments(segs[:depth])
-	c, err := s.openRead(at, scopeID, prefix, started, trigger)
+	c, err := s.openRead(ctx, at, scopeID, prefix, started, trigger)
 	if err != nil {
 		return nil, err
 	}
@@ -391,6 +402,7 @@ type foldCursor struct {
 	errc   chan error
 	done   chan struct{}
 	once   sync.Once
+	ctx    context.Context // the read's: done stops the fold as Close does, with ctx's error
 
 	peeked   []stream.Event // events read for Presence and not yet handed out
 	peekErr  error
@@ -421,14 +433,17 @@ func (s chanSink) WriteEvent(ev *stream.Event) error {
 		return nil
 	case <-s.c.done:
 		return errCursorClosed
+	case <-s.c.ctx.Done():
+		return s.c.ctx.Err()
 	}
 }
 
-func newFoldCursor(base patches.EventReadCloser, projected []*ir.Node, stats *readStats, kind ReadKind, kp string, started time.Time, largest, decoded int64, seek seekKind, tail int64, after func(tail, bytes, decoded int64, complete bool)) *foldCursor {
+func newFoldCursor(ctx context.Context, base patches.EventReadCloser, projected []*ir.Node, stats *readStats, kind ReadKind, kp string, started time.Time, largest, decoded int64, seek seekKind, tail int64, after func(tail, bytes, decoded int64, complete bool)) *foldCursor {
 	c := &foldCursor{
 		events:  make(chan stream.Event, 64),
 		errc:    make(chan error, 1),
 		done:    make(chan struct{}),
+		ctx:     ctx,
 		stats:   stats,
 		kind:    kind,
 		kp:      kp,

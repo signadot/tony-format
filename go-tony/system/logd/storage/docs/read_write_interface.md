@@ -164,6 +164,12 @@ merged patch (4wpqh7t2h12ks1fvj5n0). A watch is `Read(at, view, kp)` for where t
 then `Deltas(at+1, view, kp)`, both rooted at the watched path, which is
 rg5nd1psh12kse7dddn0 answered by there being one rooting rather than two.
 
+A read can be stopped. `ReadContext(ctx, at, view, kp)` is `Read` under a context, checked
+between the writes it projects and between the events it folds, and a cursor whose context is
+done answers its error. A watch makes every read under a context that ends with the watch, and
+checks it between deltas, so a client that gives up on a replay stops what the replay costs
+(k5cvkasah12ks2p445ng).
+
 ## What holds the property
 
 A signature rule, checkable in review and worth stating because this is the third round of

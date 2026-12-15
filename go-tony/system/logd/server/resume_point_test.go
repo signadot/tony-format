@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"strconv"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func TestScopedWatchAdvancesItsResumePoint(t *testing.T) {
 	defer session.Close()
 
 	head, _ := store.GetCurrentCommit()
-	go session.forwardEvents(watcher, nil, true /*noInit*/, head, nil, nil)
+	go session.forwardEvents(context.Background(), watcher, nil, true /*noInit*/, head, nil, nil)
 
 	// Live commits reach the watch.
 	for i := 5; i < 9; i++ {
