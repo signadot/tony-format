@@ -2,6 +2,7 @@
 blocked_by: []
 blocks: []
 branches: []
+closed_by: dfdc0d61da7091410bf5ae76e668943398677085
 commits: []
 created: "2026-12-15T23:51:54.920803+01:00"
 duplicates: []
@@ -11,5 +12,5 @@ labels:
 related_issues:
 - tfwqaspgh12ks2p445ng
 - ym5vx3z2h12kstjbvdn0
-status: open
-updated: "2026-12-16T00:11:26.391147+01:00"
+status: closed
+updated: "2026-12-16T00:11:26.571591+01:00"
