@@ -9,7 +9,8 @@ import (
 // ProjectDelta answers what a document-rooted delta says at or below kp, re-rooted at kp:
 // nil when it says nothing about kp, and ok false when it cannot be seen from kp -- an
 // operator above kp states the whole value there, or a value kp descends into is not a
-// container the next segment can step into -- in which case depth is how many of kp's
+// container the next segment can step into, or is a sparse array, which replaces an object
+// it is written over -- in which case depth is how many of kp's
 // segments were descended before the block, which names the ancestor whose value is the
 // answer. It is the ONE ROOTING RULE (one_delta_shape.md): a read projects a stored entry
 // onto its path this way, a watch projects the same entry onto the path it watches the
@@ -32,6 +33,12 @@ func ProjectDelta(delta *ir.Node, kp string) (at *ir.Node, depth int, ok bool) {
 		if n.Type != ir.ObjectType {
 			// A scalar or a list where kp descends: the write replaces the node kp is
 			// inside, which is a statement about the ancestor and not about kp.
+			return nil, depth, false
+		}
+		if ir.TagHas(n.Tag, ir.IntKeysTag) {
+			// A sparse array where kp descends: written over an object it replaces
+			// it, and over a sparse array it merges, and only the value there says
+			// which. So it is a statement about the ancestor, as a list is.
 			return nil, depth, false
 		}
 		name, isField := kpath.SegmentFieldName(segs[depth])

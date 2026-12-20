@@ -68,13 +68,16 @@ func writeAs(t *testing.T, store *storage.Storage, path, body string) bool {
 	return p.Commit().Committed
 }
 
-// randomValue is a value of the kinds a store takes: scalars, nulls, arrays, deletes,
-// tagged and commented values, and objects of them over a few names, some of them numbers.
-// Not a sparse array: one written over an object leaves a watch below it, which steps by
-// the deltas, holding what the store no longer does, and a replay that reads the store
-// partway says otherwise. That is the stepping's, whichever replay.
+// randomValue is a value of the kinds a store takes: scalars, nulls, arrays, sparse arrays,
+// deletes, tagged and commented values, and objects of them over a few names, some of them
+// numbers.
 func randomValue(r *rand.Rand, depth int) string {
-	switch r.Intn(18) {
+	switch r.Intn(19) {
+	case 18:
+		if r.Intn(4) == 0 {
+			return "!sparsearray {}"
+		}
+		return fmt.Sprintf("!sparsearray {%d: %d}", r.Intn(2), r.Intn(2))
 	case 0:
 		return "!delete null"
 	case 1:
@@ -209,6 +212,91 @@ func TestReplayUnseededWhereThePlaceIsNotTheWholeOfIt(t *testing.T) {
 			if got := replayOf(t, store, hub, path, 1, true); got != want || !strings.Contains(got, "commit: 2") {
 				t.Errorf("after %q, replay of %s from 1:\n%s\nwant, with commit 2 in it:\n%s", writes, path, got, want)
 			}
+		}
+		store.Close()
+	}
+}
+
+// A SPARSE ARRAY WRITTEN OVER AN OBJECT REPLACES IT, AND WHAT STOOD BELOW IS GONE. A read
+// below it and a watch below it projected the write onto their path as one that says
+// nothing there, the array having no field of that name, and went on answering what the
+// object held. Written where a sparse array already stands it merges, and nothing below it
+// by name was there to lose.
+func TestBelowAnObjectASparseArrayReplaced(t *testing.T) {
+	defer func(n int) { unseededSteps = n }(unseededSteps)
+	for _, second := range [][2]string{
+		{"viff", "{a: !sparsearray {0: 1}}"},
+		{"viff.a", "!sparsearray {0: 1}"},
+		{"viff.a", "!sparsearray {}"},
+	} {
+		store, err := storage.Open(t.TempDir(), nil)
+		if err != nil {
+			t.Fatalf("open: %v", err)
+		}
+		hub := NewWatchHub()
+		store.SetCommitNotifier(hub.Broadcast)
+		for _, w := range [][2]string{{"viff", "{a: {b: {f: 1}}}"}, second, {"viff", "{c: 1}"}, {"viff.a.b", "{f: 2}"}} {
+			if !writeAs(t, store, w[0], w[1]) {
+				t.Fatalf("%s <- %q was refused", w[0], w[1])
+			}
+		}
+		for _, steps := range []int{0, 64} {
+			unseededSteps = steps
+			got := replayOf(t, store, hub, "viff.a.b", 1, true)
+			for _, want := range []string{"{absent: true commit: 2 patch: !delete {f: 1} path: viff.a.b}", "{commit: 4 patch: {f: 2} path: viff.a.b}"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("after %q, with %d steps unseeded, replay of viff.a.b from 1:\n%s\nwant in it: %s", second, steps, got, want)
+				}
+			}
+			if strings.Contains(got, "commit: 3") {
+				t.Errorf("after %q, replay of viff.a.b from 1 has commit 3, which wrote elsewhere:\n%s", second, got)
+			}
+		}
+		// A read there at the commit, which is what a watch sent its state begins with.
+		for _, at := range []int64{2, 3} {
+			if got := replayOf(t, store, hub, "viff.a.b", at, false); !strings.Contains(got, fmt.Sprintf("{absent: true commit: %d path: viff.a.b}", at)) {
+				t.Errorf("after %q, state of viff.a.b at %d:\n%s\nwant absent", second, at, got)
+			}
+		}
+		store.Close()
+	}
+}
+
+// AN OBJECT WRITTEN OVER A SPARSE ARRAY OR AN ARRAY REPLACES IT, AND ITS ELEMENTS ARE GONE.
+// The write names fields and no element, so the index has it at the array's path as one
+// that passed through on its way elsewhere, and a watch at an element was never handed the
+// commit: it went on holding the element, while a read there said it was gone.
+func TestAtAnElementOfWhatAnObjectReplaced(t *testing.T) {
+	defer func(n int) { unseededSteps = n }(unseededSteps)
+	for _, c := range [][3]string{
+		{"{a: !sparsearray {0: {x: 1}}}", "viff.a{0}", "{x: 1}"},
+		{"{a: !sparsearray {0: {x: 1}}}", "viff.a{0}.x", "1"},
+		{"{a: [{x: 1}]}", "viff.a[0]", "{x: 1}"},
+	} {
+		first, path, held := c[0], c[1], c[2]
+		store, err := storage.Open(t.TempDir(), nil)
+		if err != nil {
+			t.Fatalf("open: %v", err)
+		}
+		hub := NewWatchHub()
+		store.SetCommitNotifier(hub.Broadcast)
+		for _, w := range [][2]string{{"viff", first}, {"viff", "{a: {b: 1}}"}, {"viff", "{c: 1}"}} {
+			if !writeAs(t, store, w[0], w[1]) {
+				t.Fatalf("%s <- %q was refused", w[0], w[1])
+			}
+		}
+		for _, steps := range []int{0, 64} {
+			unseededSteps = steps
+			got := replayOf(t, store, hub, path, 1, true)
+			if want := fmt.Sprintf("{absent: true commit: 2 patch: !delete %s path: %s}", held, path); !strings.Contains(got, want) {
+				t.Errorf("over %q, with %d steps unseeded, replay of %s from 1:\n%s\nwant in it: %s", first, steps, path, got, want)
+			}
+			if strings.Contains(got, "commit: 3") {
+				t.Errorf("over %q, replay of %s from 1 has commit 3, which wrote elsewhere:\n%s", first, path, got)
+			}
+		}
+		if got := replayOf(t, store, hub, path, 2, false); !strings.Contains(got, fmt.Sprintf("{absent: true commit: 2 path: %s}", path)) {
+			t.Errorf("over %q, state of %s at 2:\n%s\nwant absent", first, path, got)
 		}
 		store.Close()
 	}

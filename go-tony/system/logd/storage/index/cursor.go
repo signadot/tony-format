@@ -25,6 +25,8 @@ import (
 // where the patch merely passed through, and otherwise as a write. Both count at kp. At
 // an ancestor only a write counts; a patch that passed through an ancestor on its way to
 // kp's sibling is described by its own deeper segments and does not concern a read at kp.
+// Save where kp steps on from the ancestor by an index: there the ancestor is an array or
+// a sparse array, which an object passing through to a field replaces, elements and all.
 // That is the selectivity a narrow read has (ap8ddvp2h12krd43gdn0), and
 // TestEveryEntryIsIndexedAtEveryPrefix is what holds the invariant it rests on.
 //
@@ -43,8 +45,13 @@ func (i *Index) Segments(kp string, from, to *int64, scopeID *string) iter.Seq[L
 		node, rest := i, kp
 		for {
 			atKP := rest == ""
+			first, tail := kpath.Split(rest)
+			// What kp steps into here by an index is an array or a sparse array, and an
+			// object written over either replaces it: an entry that passed through here
+			// to a field took every element with it, and nothing deeper says so.
+			_, byField := kpath.SegmentFieldName(first)
 			segs := node.segmentsWithin(from, to, func(c LogSegment) bool {
-				if !atKP && c.Spine {
+				if !atKP && byField && c.Spine {
 					return false
 				}
 				return inRange(c) && matchesScope(c.ScopeID, scopeID)
@@ -57,7 +64,6 @@ func (i *Index) Segments(kp string, from, to *int64, scopeID *string) iter.Seq[L
 			if atKP {
 				break
 			}
-			first, tail := kpath.Split(rest)
 			child := node.childOf(first)
 			if child == nil {
 				break // kp was never written; its ancestors' writes are all there is
