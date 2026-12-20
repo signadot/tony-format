@@ -578,9 +578,20 @@ func emitNode(node *ir.Node, sink stream.EventWriter) error {
 // streamed past, and doing that correctly needs the key field, which lives in the
 // schema, not here. Those return an error rather than silently dropping the write —
 // silently dropping is the bug this exists to fix.
+//
+// WHAT IS PENDING IS FOUND BY THE CONTAINER IT IS UNDER (under), not by a scan of all of it.
+// Every key and every scalar of the base asks what is pending beneath it, and the answer is
+// nearly always nothing; scanning every pending path to say so made a read cost the base
+// times the paths created since its snapshot, which on a state of megabytes a few hundred
+// commits past its snapshot was seconds a read, and minutes for the snapshot that would have
+// ended it (viff git-issue e6dqywnah12ks02g4nng).
 type unreachedPatches struct {
-	values     map[string][]*ir.Node
-	pending    map[string]bool
+	values  map[string][]*ir.Node
+	pending map[string]bool
+	// under is, for each path, the paths that were pending strictly beneath it when the
+	// fold began. A path stays listed after it is grafted or reached; pending says which
+	// still are.
+	under      map[string]*pendingUnder
 	stack      []unreachedFrame
 	nextSeg    string // object key awaiting its value
 	nextIsInt  bool   // that key is an int key, pathed as "{n}"
@@ -596,12 +607,89 @@ type unreachedFrame struct {
 	unsorted bool   // this container's keys did not arrive in order
 }
 
+// pendingUnder is the paths pending beneath one container, and how far the container's
+// keys have been passed.
+type pendingUnder struct {
+	paths []string // strictly beneath the container, in order
+
+	// What follows is read from paths the first time the container is asked for a graft.
+	built  bool
+	segs   []string            // the field names the graftable paths begin with below the container, in order
+	groups map[string][]string // the graftable paths, by that name
+	bad    []string            // the paths that cannot be grafted: keyed or indexed below the container
+	badErr []error             // why, one for each
+	next   int                 // segs before this one sorted before a key already passed
+}
+
 func newUnreachedPatches(patchValues map[string][]*ir.Node) *unreachedPatches {
 	pending := make(map[string]bool, len(patchValues))
+	paths := make([]string, 0, len(patchValues))
 	for path := range patchValues {
 		pending[path] = true
+		paths = append(paths, path)
 	}
-	return &unreachedPatches{values: patchValues, pending: pending}
+	sort.Strings(paths)
+	// A path is listed under every prefix of it that remainderUnder would call a container
+	// of it: one that ends where a segment may begin. A prefix that ends inside a quoted
+	// name is listed too, and is no container: nothing in the base is at that path, so
+	// nobody asks for it.
+	under := map[string]*pendingUnder{}
+	list := func(container, path string) {
+		c := under[container]
+		if c == nil {
+			c = &pendingUnder{}
+			under[container] = c
+		}
+		c.paths = append(c.paths, path)
+	}
+	for _, path := range paths {
+		if path == "" {
+			continue
+		}
+		list("", path)
+		for i := 1; i < len(path); i++ {
+			if c := path[i]; c == '.' || c == '{' || c == '[' {
+				list(path[:i], path)
+			}
+		}
+	}
+	return &unreachedPatches{values: patchValues, pending: pending, under: under}
+}
+
+// pendingUnder is the paths still pending strictly beneath container, in order.
+func (u *unreachedPatches) pendingUnder(container string) []string {
+	c := u.under[container]
+	if c == nil {
+		return nil
+	}
+	var out []string
+	for _, p := range c.paths {
+		if u.pending[p] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// build reads the container's paths into the groups a graft is made of.
+func (c *pendingUnder) build(container string) {
+	c.built = true
+	c.groups = map[string][]string{}
+	for _, path := range c.paths {
+		rest, _ := remainderUnder(container, path)
+		segs, err := fieldSegments(rest)
+		if err != nil {
+			c.bad = append(c.bad, path)
+			c.badErr = append(c.badErr, err)
+			continue
+		}
+		seg := segs[0]
+		if _, seen := c.groups[seg]; !seen {
+			c.segs = append(c.segs, seg)
+		}
+		c.groups[seg] = append(c.groups[seg], path)
+	}
+	sort.Strings(c.segs)
 }
 
 func (u *unreachedPatches) empty() bool { return len(u.pending) == 0 }
@@ -737,34 +825,49 @@ func (u *unreachedPatches) advanceIndex() {
 // and whose key sorts before `before`. An empty `before` means "everything left", which
 // is what the container's closing event asks for.
 func (u *unreachedPatches) graftUpTo(f unreachedFrame, before string, sink stream.EventWriter) error {
+	c := u.under[f.path]
+	if c == nil {
+		return nil // nothing was ever pending beneath this container
+	}
+	if !c.built {
+		c.build(f.path)
+	}
 	// Group by first missing segment: two pending paths under the same missing key must
 	// become one key with a merged value, not the same key twice.
 	groups := map[string][]string{}
 	var order []string
-	for path := range u.pending {
-		rest, ok := remainderUnder(f.path, path)
-		if !ok {
-			continue
-		}
-		segs, err := fieldSegments(rest)
-		if err != nil {
-			if before != "" {
-				// Mid-container: this path may still be reached by an element the base
-				// has not streamed yet. Only the container's close proves it absent, and
-				// that is where the error belongs.
+	take := func(seg string) {
+		for _, path := range c.groups[seg] {
+			if !u.pending[path] {
 				continue
 			}
-			return fmt.Errorf("cannot graft %q into %q: %w", path, f.path, err)
+			if _, seen := groups[seg]; !seen {
+				order = append(order, seg)
+			}
+			groups[seg] = append(groups[seg], path)
 		}
-		seg := segs[0]
-		if before != "" && seg >= before {
-			// seg == before is the base's own key: the graft belongs deeper, under it.
-			continue
+	}
+	if before != "" {
+		// Mid-container. The keys arrive in order, or this is not called (observe), so
+		// what sorted before an earlier key was grafted then, and what is looked at now
+		// is what sorts between that key and this one. seg == before is the base's own
+		// key: the graft belongs deeper, under it. A path that cannot be grafted may still
+		// be reached by an element the base has not streamed yet: only the container's
+		// close proves it absent, and that is where the error belongs.
+		for ; c.next < len(c.segs) && c.segs[c.next] < before; c.next++ {
+			take(c.segs[c.next])
 		}
-		if _, seen := groups[seg]; !seen {
-			order = append(order, seg)
+	} else {
+		for i, path := range c.bad {
+			if u.pending[path] {
+				return fmt.Errorf("cannot graft %q into %q: %w", path, f.path, c.badErr[i])
+			}
 		}
-		groups[seg] = append(groups[seg], path)
+		// Everything left, wherever the keys had got to: a container whose keys did not
+		// arrive in order was not grafted into as they passed.
+		for _, seg := range c.segs {
+			take(seg)
+		}
 	}
 	if len(groups) == 0 {
 		return nil
@@ -772,7 +875,6 @@ func (u *unreachedPatches) graftUpTo(f unreachedFrame, before string, sink strea
 	if f.isArray {
 		return fmt.Errorf("cannot graft %v into the array at %q: creating array elements needs the key field", order, f.path)
 	}
-	sort.Strings(order)
 
 	for _, seg := range order {
 		node := ir.Null()
@@ -850,11 +952,8 @@ func (u *unreachedPatches) graftUpTo(f unreachedFrame, before string, sink strea
 // open has been replaced; the caller then drops the array's events through its close.
 func (u *unreachedPatches) replaceArray(path string, open *stream.Event, sink stream.EventWriter) (bool, error) {
 	var under []string
-	for p := range u.pending {
-		rest, ok := remainderUnder(path, p)
-		if !ok {
-			continue
-		}
+	for _, p := range u.pendingUnder(path) {
+		rest, _ := remainderUnder(path, p)
 		if _, err := fieldSegments(rest); err != nil {
 			continue // an element or sparse index: not something an object holds
 		}
@@ -863,7 +962,6 @@ func (u *unreachedPatches) replaceArray(path string, open *stream.Event, sink st
 	if len(under) == 0 {
 		return false, nil
 	}
-	sort.Strings(under)
 	node := ir.FromKeyVals(nil)
 	node.Tag = open.Tag
 	for _, p := range under {
@@ -892,16 +990,10 @@ func (u *unreachedPatches) replaceArray(path string, open *stream.Event, sink st
 // replaceScalar handles a scalar in the base that a patch underneath turns into a
 // subtree. Returns true when the scalar event has been replaced.
 func (u *unreachedPatches) replaceScalar(path string, ev *stream.Event, sink stream.EventWriter) (bool, error) {
-	var under []string
-	for p := range u.pending {
-		if _, ok := remainderUnder(path, p); ok {
-			under = append(under, p)
-		}
-	}
+	under := u.pendingUnder(path)
 	if len(under) == 0 {
 		return false, nil
 	}
-	sort.Strings(under)
 
 	base, err := stream.EventsToNode([]stream.Event{*ev})
 	if err != nil {
