@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"sync"
 
 	tony "github.com/signadot/tony-format/go-tony"
 	"github.com/signadot/tony-format/go-tony/ir"
+	"github.com/signadot/tony-format/go-tony/ir/kpath"
 	"github.com/signadot/tony-format/go-tony/libdiff"
 	"github.com/signadot/tony-format/go-tony/system/logd/api"
 	"github.com/signadot/tony-format/go-tony/system/logd/storage"
@@ -374,6 +376,9 @@ type watchStream struct {
 	prev   *ir.Node
 	seeded bool
 
+	// unseeded counts the commits a replay has stepped without that value (stepUnseeded).
+	unseeded int
+
 	// crossing is the change of keying over the path that a replay's range crosses, which
 	// ends the watch where the replay reaches it; nil when there is none.
 	crossing *keyingEnd
@@ -644,6 +649,189 @@ func (w *watchStream) stepBaseline(commit int64, patch *ir.Node, author string, 
 	return true
 }
 
+// unseededSteps is how many commits a replay steps without the value at its path before it
+// reads it: a step without it is a read where the commit states something, and past some
+// number of those the one read of the path is the cheaper. Zero reads it first, always.
+var unseededSteps = 64
+
+// stepUnseeded is stepBaseline for a replay that does not hold the value at its path: it
+// sends the same delta or none, the same way, and holds nothing after. It answers false
+// when the watch has been failed.
+//
+// Whether a delta changes anything is asked where it states something (statedAt), each
+// place read as of the commit before. A value read there stood under objects all the way
+// down from the watched path, so the delta changes the value at the watched path when it
+// changes that one, and leaves it be when it changes none of them. Nothing read there, the
+// delta makes something stand where nothing did when what it states is a plain value.
+// Whatever is neither is answered as it always was: the value at the path is read as of
+// the commit before, and the watch steps by it from then on.
+func (w *watchStream) stepUnseeded(commit int64, patch *ir.Node, _ *string, author string, shared bool) bool {
+	at, _, ok := api.ProjectDelta(patch, w.path)
+	if ok && at == nil {
+		w.accountFor(commit)
+		return true
+	}
+	seeded := func() bool {
+		return w.seedAt(commit-1) && w.stepBaseline(commit, patch, author, shared)
+	}
+	// A session that has taken a scope since the watch was made reads in that view.
+	if !ok || w.unseeded >= unseededSteps || w.s.scopeID() != nil {
+		return seeded()
+	}
+	places, ok := w.statedAt(at, commit)
+	if !ok {
+		return seeded()
+	}
+	w.unseeded++
+	changes, unsure := false, false
+	for _, pl := range places {
+		before, err := w.s.scopedDocAt(w.ctx, pl.path, commit-1)
+		if err != nil {
+			if w.over() {
+				return false
+			}
+			return seeded() // which fails the watch if the store cannot be read
+		}
+		if wide(before, wideNodes) < 0 {
+			// A place this wide is no cheaper to read than the path: the next commit
+			// that reaches the path reads the path, once.
+			w.unseeded = unseededSteps
+		}
+		if before == nil {
+			if !plainValue(pl.stated) {
+				unsure = true
+				continue
+			}
+			changes = true
+			break
+		}
+		next, err := applyAt(before, pl.stated)
+		if err != nil {
+			return seeded() // which says what could not be applied
+		}
+		if !api.SameState(next, before) {
+			changes = true
+			break
+		}
+	}
+	if !changes && unsure {
+		return seeded()
+	}
+	w.accountFor(commit)
+	if !changes {
+		return true
+	}
+	// A delta that states something below the path leaves an object at the path.
+	w.absent.observe(at)
+	w.s.send(patchEvent(w.watcher.ID, commit, w.path, at, author, false))
+	return true
+}
+
+// statedPlace is a path below the watched one that a delta states something at, and what.
+type statedPlace struct {
+	path   string
+	stated *ir.Node
+}
+
+// statedPlaces is how many places a delta is asked about before the value at the watched
+// path is read instead, and recordFields how many values an object of a delta states
+// before it is asked about whole rather than value by value.
+const (
+	statedPlaces = 8
+	recordFields = 4
+)
+
+// statedAt is the places below the watched path that a delta rooted there states
+// something at, as the store reads an entry (patches.Roots): down through its plain
+// objects to what each states, which is a value, an operation, a comment, or emptiness.
+// An object that states several values is a record, and is one place. It stops at a tag
+// or a comment, which says something about the node it is on, and at a keyed array, whose
+// elements are not fields of it to a client. ok is false when the delta states something
+// at the watched path itself, or at too many places, or under a name that is a number: a
+// read at that name finds an element of a sparse array, which an object with that field
+// replaces, so that a value read there did not stand under objects.
+func (w *watchStream) statedAt(at *ir.Node, commit int64) (places []statedPlace, ok bool) {
+	var walk func(path string, n *ir.Node) bool
+	walk = func(path string, n *ir.Node) bool {
+		if plainObject(n) && !w.s.storage.KeyedAt(w.s.scopeID(), path, commit-1) && !w.s.storage.KeyedAt(w.s.scopeID(), path, commit) {
+			values := 0
+			for _, v := range n.Values {
+				if !plainObject(v) {
+					values++
+				}
+			}
+			if values < recordFields {
+				for i, f := range n.Fields {
+					if _, err := strconv.ParseInt(f.String, 10, 64); err == nil {
+						return false
+					}
+					if !walk(kpath.ChildField(path, f.String), n.Values[i]) {
+						return false
+					}
+				}
+				return true
+			}
+		}
+		if path == w.path || len(places) == statedPlaces {
+			return false
+		}
+		places = append(places, statedPlace{path: path, stated: n})
+		return true
+	}
+	ok = walk(w.path, at)
+	return places, ok && len(places) > 0
+}
+
+// plainObject says a delta's node is an object with named fields and nothing said about
+// it: what it states, it states below.
+func plainObject(n *ir.Node) bool {
+	if n == nil || n.Type != ir.ObjectType || n.Tag != "" || n.Comment != nil || len(n.Fields) == 0 || len(n.Fields) != len(n.Values) {
+		return false
+	}
+	for i, f := range n.Fields {
+		if f.Type != ir.StringType || f.Comment != nil || n.Values[i] == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// wideNodes is how many nodes a place read for one delta may hold before the replay reads
+// the value at its path and steps by it.
+const wideNodes = 1024
+
+// wide answers how many of left nodes remain after n's: negative when n holds more.
+func wide(n *ir.Node, left int) int {
+	if n == nil {
+		return left
+	}
+	left--
+	for _, v := range n.Values {
+		if left < 0 {
+			break
+		}
+		left = wide(v, left)
+	}
+	return left
+}
+
+// plainValue says a delta is a value and nothing else: no operation anywhere in it, so
+// that applied where nothing stands it leaves itself standing there.
+func plainValue(n *ir.Node) bool {
+	if n == nil {
+		return false
+	}
+	if api.HasOperator(n.Tag) {
+		return false
+	}
+	for _, v := range n.Values {
+		if !plainValue(v) {
+			return false
+		}
+	}
+	return true
+}
+
 // applyAt folds a delta rooted at the path into the value there: a client's own step.
 // A base that holds nothing is a null to fold onto, and a delta that deletes the path
 // leaves nothing, which is not the null it would fold to (api/state.go). It takes prev
@@ -752,8 +940,16 @@ var errWatchEnded = errors.New("watch ended")
 // replay sends the deltas the client missed, from the commit it resumed at up to the one
 // the watch was established at, then says the replay is complete. It answers false when the
 // watch has been failed.
+//
+// A baseline replay does not read the value at the path to start from. That value is what
+// a delta is checked against, and for a client that holds its own state it is read for
+// nothing else; at a wide path it is the store, read whole to replay three commits, and a
+// client that follows the store by replaying from its cursor paid for the store at every
+// step (viff git-issue e6dqywnah12ks02g4nng). Each delta is checked where it states
+// something instead (stepUnseeded), and the value is read when that is no longer the
+// cheaper thing, or when the watch goes live and holds it from then on (take).
 func (w *watchStream) replay(from, to int64) bool {
-	if !w.seedAt(from) {
+	if (w.scoped || from == 0 || unseededSteps == 0) && !w.seedAt(from) {
 		return false
 	}
 	if w.crossing != nil {
@@ -768,7 +964,11 @@ func (w *watchStream) replay(from, to int64) bool {
 		// that cannot keep up is failed, which is the existing contract -- the
 		// server does not hold the range on its behalf.
 		err := w.eachDelta(from+1, to, func(n *storage.CommitNotification) error {
-			if !w.step(n.Commit, n.Patch, n.ScopeID, n.Author, false) {
+			step := w.step
+			if !w.seeded {
+				step = w.stepUnseeded
+			}
+			if !step(n.Commit, n.Patch, n.ScopeID, n.Author, false) {
 				return errWatchEnded
 			}
 			return nil
